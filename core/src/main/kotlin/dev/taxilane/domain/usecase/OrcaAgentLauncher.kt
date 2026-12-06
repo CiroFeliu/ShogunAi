@@ -35,13 +35,27 @@ class OrcaAgentLauncher(
 
     suspend fun focusLiveAgent(workspace: OrcaWorkspace, folder: String, sessionName: String): OrcaOpening? {
         val terminals = orca.terminals(workspace)
-        val (terminal, agent) = terminals.firstNotNullOfOrNull { terminal ->
-            orca.terminalAgent(terminal.handle)?.let { terminal to it }
-        } ?: return focusUnreportedClaude(terminals, folder, sessionName)
-        orca.switchTo(terminal.handle)
+        val live = terminals.mapNotNull { terminal -> orca.terminalAgent(terminal.handle)?.let { terminal.handle to it } }
+        val (firstHandle, firstAgent) = live.firstOrNull() ?: return focusUnreportedClaude(terminals, folder, sessionName)
+        val claude = live.filter { it.second == CLAUDE }.map { it.first }
+        val (handle, name) = sessionTerminal(firstHandle, firstAgent == CLAUDE, claude, folder, sessionName)
+        orca.switchTo(handle)
         raiseWindow()
-        val name = if (agent == CLAUDE) naming.focusedSessionName(folder, sessionName) else null
-        return OrcaOpening(OrcaOutcome.FOCUSED, terminal.handle, agent, name)
+        return OrcaOpening(OrcaOutcome.FOCUSED, handle, if (handle == firstHandle) firstAgent else CLAUDE, name)
+    }
+
+    private suspend fun sessionTerminal(
+        firstHandle: String,
+        firstIsClaude: Boolean,
+        claude: List<String>,
+        folder: String,
+        sessionName: String,
+    ): Pair<String, String?> {
+        if (claude.isEmpty()) return firstHandle to null
+        val sessions = naming.preferredSessions(folder, sessionName).map { (session, name) -> naming.terminalOf(session) to name }
+        val tied = sessions.firstNotNullOfOrNull { (handle, name) -> handle?.takeIf { it in claude }?.let { it to name } }
+        val unchecked = sessions.all { it.first == null }
+        return tied ?: (firstHandle to sessions.singleOrNull()?.let { (_, name) -> name.takeIf { unchecked && firstIsClaude && claude.size == 1 } })
     }
 
     private suspend fun focusUnreportedClaude(terminals: List<OrcaTerminal>, folder: String, sessionName: String): OrcaOpening? {

@@ -87,6 +87,12 @@ object WorkflowRules {
     private const val OPEN_SESSION_RULE = "parallel.open"
 
     private fun openSessionText(runner: RunnerId): String = "Open another session with `taxilane open <id> --${runner.flag}`."
+
+    private const val OPEN_NEW_SESSION_RULE = "parallel.open-new"
+
+    private fun openNewSessionText(runner: RunnerId): String =
+        "Open another session in a checkout that already has one (for example the main checkout, when a worktree doesn't fit) " +
+            "with `taxilane open <id | path> --${runner.flag} --new`; it reports the new pane or terminal and, for Claude, the new session's name to message it."
     private const val FLUTTER_RULE_ID = "resources.flutter"
     private const val CUSTOM_POOLS_RULE_ID = "resources.custom-pools"
     private const val NODE_RULE_ID = "resources.node"
@@ -146,6 +152,7 @@ object WorkflowRules {
             WorkflowCondition.RUNNER,
             inSessionStart = true,
         ),
+        WorkflowRule(OPEN_NEW_SESSION_RULE, WorkflowTopic.PARALLEL, openNewSessionText(RunnerId.HERDR), WorkflowCondition.RUNNER),
         WorkflowRule(
             "parallel.open-path",
             WorkflowTopic.PARALLEL,
@@ -268,7 +275,13 @@ object WorkflowRules {
     )
 
     fun forRunner(runner: RunnerId): List<WorkflowRule> =
-        all.map { rule -> if (rule.id == OPEN_SESSION_RULE) rule.copy(text = openSessionText(runner)) else rule }
+        all.map { rule ->
+            when (rule.id) {
+                OPEN_SESSION_RULE -> rule.copy(text = openSessionText(runner))
+                OPEN_NEW_SESSION_RULE -> rule.copy(text = openNewSessionText(runner))
+                else -> rule
+            }
+        }
 
     fun rulesFor(context: WorkflowContext, topic: WorkflowTopic? = null): WorkflowSelection {
         val (applicable, inapplicable) = forRunner(context.runner)

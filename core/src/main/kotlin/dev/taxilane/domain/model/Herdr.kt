@@ -36,6 +36,7 @@ data class HerdrPaneProcesses(
     val shellPid: Long?,
     val foregroundProcessGroupId: Long?,
     val shellDirectory: HerdrShellDirectory = HerdrShellDirectory.Unknown,
+    val foregroundPids: Set<Long> = emptySet(),
 ) {
     val atPrompt: Boolean get() = shellPid != null && shellPid == foregroundProcessGroupId
 }

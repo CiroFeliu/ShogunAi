@@ -3750,6 +3750,63 @@ class TaxilaneCliTest {
     }
 
     @Test
+    fun `open help describes --new for Herdr and Orca`() {
+        val exitCode = cli(repositoryExecutor()).run(listOf("open", "--help"))
+
+        assertEquals(0, exitCode)
+        assertTrue(out.contains("--herdr [--agent <name>] [--new] [--json]"), out.toString())
+        assertTrue(out.contains("--orca [--agent <name>] [--new] [--json]"), out.toString())
+        assertTrue(out.contains("--new starts another agent session in a new tab"), out.toString())
+        assertTrue(out.contains("--new starts another agent session in a new terminal"), out.toString())
+    }
+
+    @Test
+    fun `open in herdr with --new starts another session in a new tab next to the live agent`() {
+        val herdr = FakeHerdrClient(alreadyOpen = setOf(merged), panes = listOf(HerdrPane("w1:p1", "w1", merged, agent = "claude", agentStatus = "idle")))
+
+        val exitCode = cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1", "--herdr", "--new"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("started Claude in $merged's open Herdr workspace (pane w1:p2)\n", out.toString())
+        assertEquals(listOf(FakeHerdrClient.Tab("w1", merged, emptyList())), herdr.tabs)
+        assertTrue(herdr.focusedAgents.isEmpty())
+    }
+
+    @Test
+    fun `open in herdr with --new reports the new pane and a numbered session name as json`() {
+        val herdr = FakeHerdrClient(alreadyOpen = setOf(merged), panes = listOf(HerdrPane("w1:p1", "w1", merged, agent = "claude", agentStatus = "working")))
+        val sessions = FakeClaudeSessionRegistry(listOf(ClaudeSession(42, merged, "main-repo-task-1")), started = herdr::startedClaudeSessions)
+
+        val exitCode = cli(repositoryExecutor(), herdr = herdr, claudeSessions = sessions).run(listOf("open", "TASK-1", "--herdr", "--new", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        val json = Json.parseToJsonElement(out.toString()).jsonObject
+        assertEquals("started-agent", json["herdr"]?.jsonPrimitive?.content)
+        assertEquals("w1:p2", json["pane_id"]?.jsonPrimitive?.content)
+        assertEquals("main-repo-task-1-2", json["session_name"]?.jsonPrimitive?.content)
+        assertEquals(listOf("w1:p2" to typedInHerdr("/home/dev/projects/worktrees/TASK-1", "claude -n main-repo-task-1-2")), herdr.ran)
+    }
+
+    @Test
+    fun `open in orca with --new starts another terminal next to the live agent`() {
+        val orca = FakeOrcaClient(
+            repos = listOf(OrcaRepo("r1", base)),
+            terminals = mapOf(merged to listOf(OrcaTerminal("term_9", merged))),
+            agents = mapOf("term_9" to "claude"),
+        )
+        val sessions = FakeClaudeSessionRegistry(listOf(ClaudeSession(42, merged, "main-repo-task-1")), started = orca::startedClaudeSessions)
+
+        val exitCode = cli(repositoryExecutor(), orca = orca, claudeSessions = sessions).run(listOf("open", "TASK-1", "--orca", "--new", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        val json = Json.parseToJsonElement(out.toString()).jsonObject
+        assertEquals("started-agent", json["orca"]?.jsonPrimitive?.content)
+        assertEquals("main-repo-task-1-2", json["session_name"]?.jsonPrimitive?.content)
+        assertEquals("main-repo-task-1-2", orca.created.single().title)
+        assertTrue(orca.switched.isEmpty())
+    }
+
+    @Test
     fun `open in herdr starts the agent again in a workspace left without one`() {
         val herdr = FakeHerdrClient()
         val run = { cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1", "--herdr")) }

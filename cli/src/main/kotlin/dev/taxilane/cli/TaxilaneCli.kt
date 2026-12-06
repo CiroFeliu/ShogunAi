@@ -826,6 +826,10 @@ class TaxilaneCli(
     }
 
     private suspend fun openInMultirepo(context: MultirepoContext, command: CliCommand.Open): Int {
+        if (command.newSession) {
+            err.line("taxilane: --new opens another session in a single repository's checkout, not in a multirepo folder")
+            return EXIT_USAGE
+        }
         val multirepo = context.multirepo
         val target = command.target
         val runner = runnerFor(command)
@@ -1303,7 +1307,7 @@ class TaxilaneCli(
                 return EXIT_USAGE
             }
         }
-        val opening = runnerFor(command).openWorktree(config, worktree, agent).getOrThrow()
+        val opening = runnerFor(command).openWorktree(config, worktree, agent, command.newSession).getOrThrow()
         reportSkippedDevices(worktree.path, opening)
         if (opening.runner == RunnerId.ORCA) orcaBoard.syncAfterOpen(worktree, config)
         if (command.json) printJson(openJson(worktree.path, worktree.branch, opening)) else out.line(openingLine(worktree.path, opening))

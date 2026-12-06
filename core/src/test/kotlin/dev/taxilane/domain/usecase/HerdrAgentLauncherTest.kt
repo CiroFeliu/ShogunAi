@@ -283,8 +283,16 @@ class HerdrAgentLauncherTest {
         assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude", "task-123-1a"), opening)
     }
 
+    private fun twoClaudePanes(pids: Map<String, Set<Long>> = emptyMap()) = FakeHerdrClient(
+        panes = listOf(
+            HerdrPane("w1:p1", "w1", folder, agent = "claude", agentStatus = "working"),
+            HerdrPane("w1:p2", "w1", folder, agent = "claude", agentStatus = "idle"),
+        ),
+        foregroundPids = pids,
+    )
+
     @Test
-    fun `a focused agent with several sessions prefers the expected name, then the most recent`() = runTest {
+    fun `a focused agent with several sessions focuses the pane of the expected one, then of the most recent`() = runTest {
         val sessions = listOf(
             ClaudeSession(41, folder, "main-repo-task-123", startedAt = 1),
             ClaudeSession(42, folder, "later", startedAt = 3),
@@ -292,12 +300,68 @@ class HerdrAgentLauncherTest {
             ClaudeSession(dead, folder, "gone", startedAt = 4),
             ClaudeSession(44, "/home/dev/projects/other", "elsewhere", startedAt = 5),
         )
+        val pids = mapOf("w1:p1" to setOf(4000L, 42L), "w1:p2" to setOf(41L))
 
-        val expected = launcher(focusable(), FakeClaudeSessionRegistry(sessions)).focusLiveAgent("w1", folder, "main-repo-task-123")
-        val latest = launcher(focusable(), FakeClaudeSessionRegistry(sessions)).focusLiveAgent("w1", folder, "other-name")
+        val expectedHerdr = twoClaudePanes(pids)
+        val expected = launcher(expectedHerdr, FakeClaudeSessionRegistry(sessions)).focusLiveAgent("w1", folder, "main-repo-task-123")
+        val latestHerdr = twoClaudePanes(pids)
+        val latest = launcher(latestHerdr, FakeClaudeSessionRegistry(sessions)).focusLiveAgent("w1", folder, "other-name")
 
-        assertEquals("main-repo-task-123", expected?.sessionName)
-        assertEquals("later", latest?.sessionName)
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p2", "claude", "main-repo-task-123"), expected)
+        assertEquals(listOf("w1:p2"), expectedHerdr.focusedAgents)
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude", "later"), latest)
+        assertEquals(listOf("w1:p1"), latestHerdr.focusedAgents)
+    }
+
+    @Test
+    fun `a session another agent's pane holds is focused through its own pane`() = runTest {
+        val herdr = FakeHerdrClient(
+            panes = listOf(
+                HerdrPane("w1:p1", "w1", folder, agent = "codex", agentStatus = "working"),
+                HerdrPane("w1:p2", "w1", folder, agent = "claude", agentStatus = "idle"),
+            ),
+            foregroundPids = mapOf("w1:p2" to setOf(41L)),
+        )
+        val registry = FakeClaudeSessionRegistry(listOf(ClaudeSession(41, folder, "main-repo-task-123-2")))
+
+        val opening = launcher(herdr, registry).focusLiveAgent("w1", folder, "main-repo-task-123")
+
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p2", "claude", "main-repo-task-123-2"), opening)
+        assertEquals(listOf("w1:p2"), herdr.processReads)
+    }
+
+    @Test
+    fun `without a session tied to a pane a name is reported only when it can't be another's`() = runTest {
+        val one = FakeClaudeSessionRegistry(listOf(ClaudeSession(41, folder, "main-repo-task-123")))
+        val two = FakeClaudeSessionRegistry(listOf(ClaudeSession(41, folder, "main-repo-task-123"), ClaudeSession(42, folder, "main-repo-task-123-2")))
+        val codexFirst = FakeHerdrClient(
+            panes = listOf(
+                HerdrPane("w1:p1", "w1", folder, agent = "codex", agentStatus = "working"),
+                HerdrPane("w1:p2", "w1", folder, agent = "claude", agentStatus = "idle"),
+            ),
+        )
+
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude", "main-repo-task-123"), launcher(focusable(), one).focusLiveAgent("w1", folder, null))
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(focusable(), two).focusLiveAgent("w1", folder, "main-repo-task-123"))
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(twoClaudePanes(), one).focusLiveAgent("w1", folder, null))
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "codex"), launcher(codexFirst, one).focusLiveAgent("w1", folder, null))
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(focusable(), one).focusLiveAgent("w1"))
+        val unreadable = FakeHerdrClient(
+            panes = listOf(HerdrPane("w1:p1", "w1", folder, agent = "claude", agentStatus = "working")),
+            unknownProcessPanes = setOf("w1:p1"),
+        )
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(unreadable, two).focusLiveAgent("w1", folder, null))
+    }
+
+    @Test
+    fun `a session shown to run outside the only Claude pane isn't reported for it`() = runTest {
+        val herdr = FakeHerdrClient(
+            panes = listOf(HerdrPane("w1:p1", "w1", folder, agent = "claude", agentStatus = "working")),
+            foregroundPids = mapOf("w1:p1" to setOf(500L)),
+        )
+        val registry = FakeClaudeSessionRegistry(listOf(ClaudeSession(900, folder, "main-repo-task-123")))
+
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(herdr, registry).focusLiveAgent("w1", folder, "main-repo-task-123"))
     }
 
     @Test

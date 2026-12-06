@@ -50,6 +50,13 @@ class CliHerdrClient(
         return (run(arguments).field("pane") as? JsonObject)?.string("pane_id") ?: throw unexpectedResponse(arguments)
     }
 
+    override suspend fun createTab(workspaceId: String, cwd: String, environment: List<Pair<String, String>>): String {
+        val arguments = listOf("tab", "create", "--workspace", workspaceId, "--cwd", cwd) +
+            environment.flatMap { (name, value) -> listOf("--env", "$name=$value") } +
+            "--focus"
+        return (run(arguments).field("root_pane") as? JsonObject)?.string("pane_id") ?: throw unexpectedResponse(arguments)
+    }
+
     override suspend fun closePane(paneId: String) {
         run(listOf("pane", "close", paneId))
     }
@@ -138,7 +145,8 @@ class CliHerdrClient(
         val shellPid = info.long("shell_pid")
         val foregroundProcessGroupId = info.long("foreground_process_group_id")
         if (shellPid == null || foregroundProcessGroupId == null) return null
-        return HerdrPaneProcesses(shellPid, foregroundProcessGroupId, shellDirectory(info, shellPid))
+        val foregroundPids = (info["foreground_processes"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { it.long("pid") }.toSet()
+        return HerdrPaneProcesses(shellPid, foregroundProcessGroupId, shellDirectory(info, shellPid), foregroundPids)
     }
 
     override suspend fun readPane(paneId: String): String? {

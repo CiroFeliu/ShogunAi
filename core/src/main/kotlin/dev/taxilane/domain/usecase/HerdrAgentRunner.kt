@@ -24,8 +24,8 @@ class HerdrAgentRunner(
 
     override fun isInstalled(): Boolean = herdr.isInstalled()
 
-    override suspend fun openWorktree(config: ProjectConfig, worktree: Worktree, agent: AgentLaunchConfig): Result<RunnerOpening> =
-        OpenWorktreeInHerdrUseCase(config, herdr, resolveEnvironment, launcher)(worktree, agent).map { it.toRunnerOpening() }
+    override suspend fun openWorktree(config: ProjectConfig, worktree: Worktree, agent: AgentLaunchConfig, newSession: Boolean): Result<RunnerOpening> =
+        OpenWorktreeInHerdrUseCase(config, herdr, resolveEnvironment, launcher)(worktree, agent, newSession = newSession).map { it.toRunnerOpening() }
 
     override suspend fun openGroup(group: WorktreeGroup): Result<List<GroupRunnerOpening>> =
         Result.success(

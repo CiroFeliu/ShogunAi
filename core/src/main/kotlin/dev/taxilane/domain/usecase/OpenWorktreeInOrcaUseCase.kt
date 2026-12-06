@@ -36,13 +36,14 @@ class OpenWorktreeInOrcaUseCase(
         worktree: Worktree,
         agent: AgentLaunchConfig = config.agentLaunchConfig,
         sessionName: String = worktreeSessionName(projectDefaultsFor(config.baseRepositoryPath).name, worktree),
+        newSession: Boolean = false,
     ): Result<OrcaOpening> = runSuspendCatching {
         launcher.ensureRunning()
         val repo = launcher.registeredRepo(config.baseRepositoryPath)
         if (orca.worktrees(repo.id).none { samePath(it.path, worktree.path) }) orca.showExternalWorktrees(repo.id)
         val workspace = OrcaWorkspace.Worktree(worktree.path)
         val devices = showRunningDevice(workspace, worktree.path)
-        launcher.focusLiveAgent(workspace, worktree.path, sessionName)?.let { return@runSuspendCatching devices.applyTo(it) }
+        if (!newSession) launcher.focusLiveAgent(workspace, worktree.path, sessionName)?.let { return@runSuspendCatching devices.applyTo(it) }
 
         val variables = resolveEnvironment(config.baseRepositoryPath, worktree.path).getOrThrow().variables
         launcher.start(workspace, worktree.path, agent.resolvedCommand(), agent.displayName, sessionName) { named ->

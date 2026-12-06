@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 
 class WorkflowRuleCommandsTest {
 
-    private val placeholders = mapOf("<id>" to "TASK-123", "<ref>" to "epic/name", "<branch>" to "feature/TASK-123")
+    private val placeholders = mapOf("<id>" to "TASK-123", "<id | path>" to "TASK-123", "<ref>" to "epic/name", "<branch>" to "feature/TASK-123")
 
     private fun commandsIn(text: String): List<String> =
         Regex("`(taxilane [^`]+)`").findAll(text).map { it.groupValues[1] }.toList()
