@@ -51,8 +51,11 @@ internal object CliHelp {
                               --all includes the files .taxilane.json declares in overlap.ignore
 """.trimIndent(),
         "remove" to """
-  remove <task id | path | branch> [--force] [--delete-branch | --force-delete-branch] [--json]
+  remove <task id | path | branch> [--force] [--delete-branch | --force-delete-branch]
+         [--keep-compose-project | --compose-volumes] [--json]
                               Remove one worktree and stop its emulator, simulator and idle Gradle daemons;
+                              take its Compose project down keeping volumes (--compose-volumes removes them,
+                              --keep-compose-project leaves the project as it is);
                               refused while it has changes, is locked or has an agent running unless --force;
                               --delete-branch also deletes its branch when it is merged into its base or the main branch,
                               --force-delete-branch deletes it even if it is not merged;
@@ -210,7 +213,7 @@ internal object CliHelp {
 """.trimIndent(),
         "hook" to """
   hook worktree-create        Claude Code WorktreeCreate hook: create and provision the worktree, print its path
-  hook worktree-remove        Claude Code WorktreeRemove hook: remove the worktree, delete its branch if merged
+  hook worktree-remove        Claude Code WorktreeRemove hook: remove the worktree, take its Compose project down, delete its branch if merged
   hook session-start          Claude Code SessionStart hook: export the worktree's environment and give the session Taxilane's workflow rules
   hook agent-state            Claude Code UserPromptSubmit, Notification, Stop and SessionEnd hook: record the session's state
                               and update the worktree's card in Orca in the background

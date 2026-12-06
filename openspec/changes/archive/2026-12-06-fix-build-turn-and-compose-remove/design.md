@@ -15,14 +15,14 @@
 - Existing installations fixed by upgrading the binary alone.
 
 **Non-Goals:**
-- A full shell parser: variable expansion, aliases, `eval`, `bash -c "<build>"` and builds inside `"$(...)"` aren't detected (they weren't reliably before either).
+- A full shell parser: variable expansion, aliases, `eval` and `bash -c "<build>"` aren't detected (they weren't before either).
 - A desktop option to keep the project or remove volumes on Remove; Clean and the Compose view already cover those.
-- Multirepo group removal, which goes through its own flow.
+- Multirepo group removal, which goes through cleanup and already takes Compose projects down there.
 
 ## Decisions
 
 ### A small shell lexer instead of a regex split
-`HeavyBuildCommand` walks the command once, tracking single quotes, double quotes (with `\` escapes) and backslash escapes outside quotes. Outside quotes, `;`, `&`, `|`, `(`, `)`, newline, backtick and `$(` end the current simple command; inside quotes everything is text. After a newline, if the finished line had a `<<` or `<<-` redirection, the lexer skips lines until one equal to the delimiter (quotes stripped, leading tabs ignored for `<<-`). Words are built with quotes removed, so `"./gradlew" 'test'` still reads as a build. The rest of the classification (launchers, assignments, light invocations, Windows suffixes) is unchanged.
+`HeavyBuildCommand` walks the command once, tracking single quotes, double quotes (with `\` escapes) and backslash escapes outside quotes. Outside quotes, `;`, `&`, `|`, `(`, `)`, newline, backtick and `$(` end the current simple command. Inside double quotes, a backtick or `$(` starts a nested lexer that reads the substitution as commands up to its closing backtick or the `)` at depth zero, since the shell runs it; everything else inside quotes is text. A `#` that starts a word skips to the end of the line, and `((…))`/`$((…))` arithmetic is read as one word, so an apostrophe in a comment or a `<<` shift doesn't swallow later lines. After a newline, if the finished line had a `<<` or `<<-` redirection, the lexer skips lines until one equal to the delimiter (quotes stripped, a trailing carriage return ignored, leading tabs ignored for `<<-`). Words are built with quotes removed, so `"./gradlew" 'test'` still reads as a build. The classification also skips the reserved words that can precede a command (`{`, `!`, `if`, `elif`, `then`, `else`, `do`, `while`, `until`), as it skips launchers and assignments.
 
 Alternatives: keep the regex and add quote stripping before it (still breaks on heredocs and escaped quotes); bring in a shell-parsing library (a new dependency for one hook, and none on the JVM is maintained for POSIX sh).
 

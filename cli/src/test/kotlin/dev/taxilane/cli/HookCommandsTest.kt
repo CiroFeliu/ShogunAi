@@ -1,5 +1,9 @@
 package dev.taxilane.cli
 
+import dev.taxilane.domain.usecase.worktreeComposeProjectName
+import dev.taxilane.domain.model.DockerComposeProvider
+import dev.taxilane.domain.model.ComposeProject
+import dev.taxilane.domain.FakeComposeProjectSource
 import dev.taxilane.domain.model.EmulatorProvider
 import dev.taxilane.domain.model.AvdProblem
 import dev.taxilane.domain.model.AvdFailure
@@ -130,6 +134,7 @@ class HookCommandsTest {
         gitHub: FakeGitHubClient = FakeGitHubClient(),
         notificationSetup: NotificationSetup? = null,
         claudeAlive: (Long) -> Boolean = { false },
+        composeProjects: FakeComposeProjectSource = FakeComposeProjectSource(),
     ) = TaxilaneCli(
         engine = TaxilaneEngine(
             cliEnginePorts(
@@ -158,6 +163,7 @@ class HookCommandsTest {
                 trust = trust,
                 agentSessions = sessionStore,
                 desktopTurns = desktopTurnStore,
+                composeProjects = composeProjects,
             ),
         ),
         workingDirectory = "/",
@@ -358,6 +364,25 @@ class HookCommandsTest {
         androidSdk.deleteFailure = AvdFailure(AvdProblem.DeleteFailed("Pixel__taxilane_TASK-123", "busy"))
         assertEquals(0, cli(executor, """{"worktree_path":"$path"}""", existing = listOf(base, path), provisioning = emulator).run(listOf("hook", "worktree-remove")))
         assertTrue(err.contains("Couldn't delete the worktree's AVD Pixel__taxilane_TASK-123: busy"), err.toString())
+    }
+
+    @Test
+    fun `worktree-remove takes the worktree's Compose project down`() {
+        val path = "$worktreesRoot/TASK-123"
+        val name = worktreeComposeProjectName(base, path)
+        val declared = RepositoryProvisioning(providers = RepositoryProviders(dockerCompose = DockerComposeProvider()))
+        val running = FakeComposeProjectSource(listOf(ComposeProject(name, "running(2)", emptyList())))
+        val unavailable = FakeComposeProjectSource(unavailable = "daemon stopped")
+
+        val exitCode = cli(Executor(porcelain(path to "feature/TASK-123")), """{"worktree_path":"$path"}""", existing = listOf(base, path), provisioning = declared, composeProjects = running)
+            .run(listOf("hook", "worktree-remove"))
+        val withoutDocker = cli(Executor(porcelain(path to "feature/TASK-123")), """{"worktree_path":"$path"}""", existing = listOf(base, path), provisioning = declared, composeProjects = unavailable)
+            .run(listOf("hook", "worktree-remove"))
+
+        assertEquals(0, exitCode)
+        assertEquals(listOf(name to false), running.downs)
+        assertEquals(0, withoutDocker)
+        assertTrue(err.contains("Docker isn't available (daemon stopped), so the Compose project was kept"), err.toString())
     }
 
     @Test

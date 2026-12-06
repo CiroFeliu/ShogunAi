@@ -582,7 +582,8 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode, err.toString())
         assertEquals(
-            "main-repo-task-1  status=running(1)  worktree=$merged\nmain-repo-task-9  status=running(1)  worktree=removed\n",
+            "main-repo-task-1  status=running(1)  worktree=$merged\nmain-repo-task-9  status=running(1)  worktree=removed\n" +
+                "Run 'taxilane compose down' to take down the projects of removed worktrees.\n",
             out.toString(),
         )
     }
@@ -711,7 +712,7 @@ class TaxilaneCliTest {
 
     private val removedRegistry = FakeComposeProjectRegistry(mapOf(base to listOf(ComposeRegistryEntry("main-repo-task-9", "$worktreesRoot/TASK-9"))))
 
-    private fun leftover(kind: ComposeResourceKind, name: String) = ComposeResource(kind, name, name, "main-repo-task-9")
+    private fun leftover(kind: ComposeResourceKind, name: String, project: String = "main-repo-task-9") = ComposeResource(kind, name, name, project)
 
     @Test
     fun `compose up starts the current worktree's services with its environment`() {
@@ -783,6 +784,101 @@ class TaxilaneCliTest {
         assertEquals(0, exitCode, err.toString())
         assertEquals("{\"worktree\":\"$merged\",\"project\":\"main-repo-task-1\",\"succeeded\":true}\n", out.toString())
         assertTrue(err.contains("Started"), err.toString())
+    }
+
+    @Test
+    fun `compose without projects of removed worktrees doesn't hint compose down`() {
+        val projects = FakeComposeProjectSource(listOf(composeProject("main-repo-task-1", "$merged/compose.yaml")))
+
+        cli(repositoryExecutor(), provisioning = composeDeclared, composeProjects = projects).run(listOf("compose"))
+
+        assertFalse(out.contains("compose down"), out.toString())
+    }
+
+    private fun runningTask1() = FakeComposeProjectSource(
+        listOf(composeProject("main-repo-task-1", "$merged/compose.yaml")),
+        resources = listOf(leftover(ComposeResourceKind.IMAGE, "main-repo-task-1-api", "main-repo-task-1"), leftover(ComposeResourceKind.VOLUME, "main-repo-task-1_db", "main-repo-task-1")),
+    )
+
+    @Test
+    fun `remove takes the worktree's Compose project down keeping its volumes`() {
+        val projects = runningTask1()
+
+        val exitCode = cli(repositoryExecutor(), provisioning = composeDeclared, composeProjects = projects).run(listOf("remove", "TASK-1", "--force"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(listOf("main-repo-task-1" to false), projects.downs)
+        assertEquals(
+            "removed $merged\ntook down Compose project main-repo-task-1\nremoved image main-repo-task-1-api\nkept volume main-repo-task-1_db\n",
+            out.toString(),
+        )
+    }
+
+    @Test
+    fun `remove --compose-volumes removes the volumes too`() {
+        val projects = runningTask1()
+
+        cli(repositoryExecutor(), provisioning = composeDeclared, composeProjects = projects).run(listOf("remove", "TASK-1", "--force", "--compose-volumes"))
+
+        assertTrue(out.contains("removed volume main-repo-task-1_db"), out.toString())
+    }
+
+    @Test
+    fun `remove leaves Compose alone when kept or not declared`() {
+        val kept = runningTask1()
+        val undeclared = runningTask1()
+
+        cli(repositoryExecutor(), provisioning = composeDeclared, composeProjects = kept).run(listOf("remove", "TASK-1", "--force", "--keep-compose-project"))
+        cli(repositoryExecutor(), composeProjects = undeclared).run(listOf("remove", "TASK-1", "--force"))
+
+        assertTrue(kept.listings.isEmpty() && kept.downs.isEmpty())
+        assertTrue(undeclared.listings.isEmpty() && undeclared.downs.isEmpty())
+        assertEquals("", err.toString())
+    }
+
+    @Test
+    fun `remove warns when a Compose option has no effect`() {
+        cli(repositoryExecutor()).run(listOf("remove", "TASK-1", "--force", "--compose-volumes"))
+        cli(repositoryExecutor()).run(listOf("remove", "TASK-1", "--force", "--keep-compose-project"))
+
+        assertEquals(
+            "taxilane: this repository doesn't declare the docker-compose provider, so --compose-volumes has no effect\n" +
+                "taxilane: this repository doesn't declare the docker-compose provider, so --keep-compose-project has no effect\n",
+            err.toString(),
+        )
+    }
+
+    @Test
+    fun `remove reports an unavailable Docker without failing`() {
+        val projects = FakeComposeProjectSource(unavailable = "daemon stopped")
+
+        val exitCode = cli(repositoryExecutor(), provisioning = composeDeclared, composeProjects = projects).run(listOf("remove", "TASK-1", "--force"))
+
+        assertEquals(0, exitCode)
+        assertEquals("taxilane: Docker isn't available (daemon stopped), so the Compose project was kept\n", err.toString())
+    }
+
+    @Test
+    fun `remove json has the Compose projects taken down and the resources`() {
+        val withCompose = cli(repositoryExecutor(), provisioning = composeDeclared, composeProjects = runningTask1())
+        withCompose.run(listOf("remove", "TASK-1", "--force", "--json"))
+        val providers = Json.parseToJsonElement(out.toString()).jsonObject["providers"]!!.jsonObject
+        out.clear()
+        cli(repositoryExecutor()).run(listOf("remove", "TASK-1", "--force", "--json"))
+        val withoutCompose = Json.parseToJsonElement(out.toString()).jsonObject["providers"]!!.jsonObject
+        out.clear()
+        cli(repositoryExecutor(), provisioning = composeDeclared, composeProjects = FakeComposeProjectSource(unavailable = "daemon stopped"))
+            .run(listOf("remove", "TASK-1", "--force", "--json"))
+        val withoutDocker = Json.parseToJsonElement(out.toString()).jsonObject["providers"]!!.jsonObject
+
+        assertEquals("[\"main-repo-task-1\"]", providers["composeProjectsDown"].toString())
+        assertEquals(listOf("main-repo-task-1-api"), providers["composeResources"]!!.jsonObject["removed"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content })
+        assertEquals(JsonNull, withoutCompose["composeProjectsDown"])
+        assertEquals(JsonNull, withoutCompose["composeResources"])
+        assertEquals(JsonNull, withoutDocker["composeProjectsDown"])
+        assertEquals(JsonNull, withoutDocker["composeResources"])
+        assertEquals("daemon stopped", withoutDocker["composeUnavailable"]?.jsonPrimitive?.content)
+        assertEquals(JsonNull, withoutCompose["composeUnavailable"])
     }
 
     @Test
@@ -4755,7 +4851,7 @@ class TaxilaneCliTest {
         assertEquals(merged, (json.getValue("path") as JsonPrimitive).content)
         assertEquals("feature/TASK-1", (json.getValue("branchDeleted") as JsonPrimitive).content)
         assertEquals(
-            setOf("emulatorsStopped", "simulatorsStopped", "gradleDaemonsStopped", "avdsDeleted"),
+            setOf("emulatorsStopped", "simulatorsStopped", "gradleDaemonsStopped", "avdsDeleted", "composeProjectsDown", "composeResources", "composeUnavailable"),
             json.getValue("providers").jsonObject.keys,
         )
         assertEquals(listOf("emulator-5556"), json.getValue("providers").jsonObject.strings("emulatorsStopped"))

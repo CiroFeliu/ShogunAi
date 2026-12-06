@@ -794,12 +794,13 @@ class ProjectWorktrees(
             isRemoving = true
             try {
                 val resources = useCases.releaseResources.plan(worktree, worktrees)
-                useCases.remove(worktree.path, branchToDelete, force)
+                useCases.remove(worktree.path, branchToDelete, force, downComposeProject = useCases.compose.provider() != null)
                     .onSuccess { removal ->
                         launch { useCases.releaseResources.release(resources) }
                         removal.herdrFailure?.let { herdrCloseFailures = listOf(CleanupFailure(worktree.path, it)) }
                         removal.orcaFailure?.let { orcaCloseFailures = listOf(CleanupFailure(worktree.path, it)) }
                         removal.headlessAppFailure?.let { headlessStopFailures = listOf(CleanupFailure(worktree.path, it)) }
+                        removal.compose?.let(::composeTeardownIssues)?.let { cleanupIssues = it }
                         worktrees = worktrees.filterNot { it.path == worktree.path }
                         statuses = statuses - worktree.path
                         sizes = sizes - worktree.path

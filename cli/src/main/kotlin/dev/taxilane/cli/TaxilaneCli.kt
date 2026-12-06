@@ -87,6 +87,7 @@ import dev.taxilane.domain.model.ComposeAction
 import dev.taxilane.domain.model.ComposeLeftoversReport
 import dev.taxilane.domain.model.ComposeResourceKind
 import dev.taxilane.domain.usecase.totalMavenResidentMemory
+import dev.taxilane.domain.usecase.ComposeTeardown
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
 import dev.taxilane.domain.usecase.RepositoryBases
 import dev.taxilane.domain.usecase.DeleteMergedBranchUseCase
@@ -937,6 +938,8 @@ class TaxilaneCli(
 
     private fun printJson(json: JsonObject) = out.line(json.compact())
 
+    private fun warn(text: String) = err.line(text)
+
     private fun saying(json: Boolean): (String) -> Unit = if (json) { _ -> } else { text -> out.line(text) }
 
     private fun noteSkippedLinks(skipped: List<String>, prefix: String = "taxilane") {
@@ -1229,6 +1232,8 @@ class TaxilaneCli(
             branchToDelete = worktree.branch?.takeIf { command.deleteBranch || command.forceDeleteBranch },
             force = command.force,
             forceBranchDeletion = command.forceDeleteBranch,
+            downComposeProject = declaresComposeFor(command, config.baseRepositoryPath) && !command.keepComposeProject,
+            removeComposeVolumes = command.composeVolumes,
         )
             .getOrElse { failure ->
                 if (failure is WorktreeError.GitCommandFailed && classifyGitFailure(failure.errorOutput) == GitFailureCause.LocalChanges) {
@@ -1248,6 +1253,7 @@ class TaxilaneCli(
         removal.headlessAppFailure?.let { err.line(headlessStopFailure(worktree.path, it)) }
         removal.poolReleaseFailures.forEach { err.line("taxilane: ${it.message}") }
         reportAvds(removal.avds, say)
+        removal.compose?.let { reportComposeTeardown(it, "the Compose project was kept", say, ::warn) }
         val released = releaseResources.release(config, plan)
         released.stoppedEmulators.forEach { say("stopped emulator $it") }
         released.stoppedSimulators.forEach { say("stopped simulator $it") }
@@ -1271,6 +1277,7 @@ class TaxilaneCli(
                     released.stoppedDaemons,
                     released.failures,
                     removal.avds.deleted,
+                    removal.compose,
                 ),
             )
         }
@@ -1471,12 +1478,8 @@ class TaxilaneCli(
         report.poolReleaseFailures.forEach { err.line("taxilane: ${it.error.message}") }
         report.deletedAvds.forEach { say("deleted AVD $it") }
         report.avdFailures.forEach { err.line("taxilane: ${it.error.message}") }
-        report.composeDown?.let { down ->
-            down.takenDown.forEach { say("took down Compose project $it") }
-            down.failures.forEach { err.line("taxilane: couldn't take down Compose project ${it.name}: ${it.detail}") }
-        }
-        report.composeUnavailable?.let { err.line("taxilane: Docker isn't available ($it), so the Compose projects were kept") }
-        report.composeResources?.let { printLeftoversReport(it, say) }
+        val compose = ComposeTeardown(report.composeDown, report.composeUnavailable, report.composeResources)
+        reportComposeTeardown(compose, "the Compose projects were kept", say, ::warn)
         val deletedBranches = if (command.deleteBranches) {
             candidates.filter { it.path in report.removed }.mapNotNull { it.branch }.filterNot { it in report.keptBranches }
         } else {
@@ -2316,6 +2319,11 @@ class TaxilaneCli(
         return linked.path.replace('\\', '/').trimEnd('/').substringBeforeLast('/', "").ifEmpty { null }
     }
 
+    private fun declaresComposeFor(command: CliCommand.Remove, repository: String): Boolean = declaresCompose(repository).also { declared ->
+        val option = listOfNotNull("--keep-compose-project".takeIf { command.keepComposeProject }, "--compose-volumes".takeIf { command.composeVolumes })
+        if (!declared && option.isNotEmpty()) warn("taxilane: this repository doesn't declare the docker-compose provider, so ${option.single()} has no effect")
+    }
+
     private fun declaresCompose(repository: String): Boolean =
         runCatching { provisioningSource.read(repository).providers.dockerCompose != null }.getOrDefault(false)
 
@@ -2349,6 +2357,7 @@ class TaxilaneCli(
             out.line("${it.project.name}  status=${it.project.status.ifEmpty { "unknown" }}  worktree=$worktree")
         }
         leftovers.forEach { out.line("leftover ${it.kind.id} ${it.name}  project=${it.project}") }
+        if (projects.any { it.owner == ComposeOwner.RemovedWorktree }) out.line(REMOVED_WORKTREE_PROJECTS_HINT)
         if (leftovers.isNotEmpty()) {
             val prune = if (leftovers.any { it.kind == ComposeResourceKind.VOLUME }) "taxilane compose prune --volumes" else "taxilane compose prune"
             out.line("Run '$prune' to see what it removes, and add --yes to remove it.")
@@ -2408,16 +2417,10 @@ class TaxilaneCli(
         } else if (leftovers.isEmpty()) {
             out.line("Nothing to remove.")
         } else {
-            printLeftoversReport(report, saying(false))
+            reportComposeLeftovers(report, saying(false), ::warn)
         }
         report.failures.takeIf { command.json }?.forEach { err.line("taxilane: couldn't remove ${it.resource.kind.id} ${it.resource.name}: ${it.detail}") }
         return if (report.failures.isEmpty()) EXIT_OK else EXIT_FAILURE
-    }
-
-    private fun printLeftoversReport(report: ComposeLeftoversReport, say: (String) -> Unit) {
-        report.removed.forEach { say("removed ${it.kind.id} ${it.name}") }
-        report.kept.forEach { say("kept ${it.kind.id} ${it.name}") }
-        report.failures.forEach { err.line("taxilane: couldn't remove ${it.resource.kind.id} ${it.resource.name}: ${it.detail}") }
     }
 
     private suspend fun composeDown(command: CliCommand.ComposeDown): Int {
@@ -2705,12 +2708,14 @@ class TaxilaneCli(
             worktree.path,
             branchToDelete = worktree.branch,
             force = true,
+            downComposeProject = declaresCompose(config.baseRepositoryPath),
         ).getOrThrow()
         removal.herdrFailure?.let { err.line(herdrCloseFailure(worktree.path, it)) }
         removal.orcaFailure?.let { err.line(orcaCloseFailure(worktree.path, it)) }
         removal.headlessAppFailure?.let { err.line(headlessStopFailure(worktree.path, it)) }
         removal.poolReleaseFailures.forEach { err.line("taxilane: ${it.message}") }
         reportAvds(removal.avds) {}
+        removal.compose?.let { reportComposeTeardown(it, "the Compose project was kept", {}, ::warn) }
         reportKeptBranch(worktree.branch, removal.branch)
         return EXIT_OK
     }

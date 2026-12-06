@@ -52,6 +52,8 @@ class ProjectEngine(
         engine.releasePhysicalDevice,
         engine.releaseCustomPool,
         engine.removeWorktreeAvds,
+        ports.composeProjects,
+        ports.composeRegistry,
     )
 
     val cleanUp = CleanUpWorktreesUseCase(

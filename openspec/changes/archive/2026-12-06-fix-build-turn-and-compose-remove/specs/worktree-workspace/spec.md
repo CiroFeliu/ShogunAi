@@ -9,7 +9,7 @@ When the repository declares the `docker-compose` provider, removing a worktree 
 
 #### Scenario: Docker unavailable
 - **WHEN** Docker isn't reachable when the user removes a worktree
-- **THEN** the worktree leaves the list and a notice says its Compose project was kept
+- **THEN** the worktree leaves the list and the cleanup notice says the Compose projects were kept because Docker isn't available
 
 #### Scenario: Repository without the provider
 - **WHEN** the repository doesn't declare the provider and the user removes a worktree

@@ -112,6 +112,8 @@ Two worktrees running `docker compose up` share container, network and volume na
 
 ### What removed worktrees leave behind
 
+Removing a worktree takes its Compose project down: `taxilane remove`, Claude Code's `WorktreeRemove` hook and the desktop app's Remove run `docker compose -p <name> down` once the folder is gone and remove the networks and built images it leaves, keeping its volumes. `taxilane remove --keep-compose-project` leaves the project running, and `--compose-volumes` removes its volumes too.
+
 Taking a project down keeps its volumes, and Compose never removes the images it built, so removed worktrees leave volumes, networks and images behind. Taxilane records in `~/.taxilane/compose-projects.json` the project name it gives each worktree (when its environment is resolved and on every `up` or `build`); a volume, network or image whose `com.docker.compose.project` label is a recorded name whose worktree no longer exists is a leftover of that worktree. A name that no other worktree uses now and that no other repository has recorded is the only thing that counts, so projects of other repositories, even with a similar prefix, are never touched. Images pulled from a registry (such as `postgres`) carry no Compose label and are never removed.
 
 The "Compose projects" view, opened from its item in the status bar, lists the projects `docker compose ls` reports for the repository's worktrees (status and worktree), the projects of removed worktrees (recorded ones, and those whose compose files lived in the repository or its worktrees folder), and, after them, the leftovers of removed worktrees. "Take down the projects of removed worktrees" runs `docker compose -p <name> down`, which removes containers and networks and keeps volumes. "Remove networks and images" removes the leftovers except volumes; "Remove volumes too" asks first, because their data is lost. Nothing is ever forced: an image or network still used by a container is kept and reported.
@@ -125,6 +127,7 @@ taxilane compose up                  # start this worktree's services (detached)
 taxilane compose up --build -- api   # build first, and only the api service
 taxilane compose build               # build this worktree's services
 taxilane compose                     # the Compose projects of the worktrees and what removed worktrees left
+taxilane remove TASK-123             # remove the worktree and take its project down (volumes kept)
 taxilane compose down                # take down the projects of removed worktrees (volumes kept)
 taxilane compose down TASK-123       # take down one worktree's project
 taxilane compose prune               # list the networks and images left by removed worktrees

@@ -53,9 +53,13 @@ internal fun parseRemove(rest: List<String>): CliCommand.Remove {
     var force = false
     var deleteBranch = false
     var forceDeleteBranch = false
+    var keepComposeProject = false
+    var composeVolumes = false
     rest.forEach { argument ->
         when {
             argument == "--force" || argument == "-f" -> force = true
+            argument == "--keep-compose-project" -> keepComposeProject = true
+            argument == "--compose-volumes" -> composeVolumes = true
             argument == "--delete-branch" -> deleteBranch = true
             argument == "--force-delete-branch" -> forceDeleteBranch = true
             argument.startsWith("-") -> throw UsageException("unknown option '$argument' for 'remove'")
@@ -63,7 +67,15 @@ internal fun parseRemove(rest: List<String>): CliCommand.Remove {
             else -> target = argument
         }
     }
-    return CliCommand.Remove(target ?: throw UsageException("'remove' needs a task id, path or branch"), force, deleteBranch, forceDeleteBranch)
+    if (keepComposeProject && composeVolumes) throw UsageException("--keep-compose-project and --compose-volumes can't be combined")
+    return CliCommand.Remove(
+        target ?: throw UsageException("'remove' needs a task id, path or branch"),
+        force,
+        deleteBranch,
+        forceDeleteBranch,
+        keepComposeProject = keepComposeProject,
+        composeVolumes = composeVolumes,
+    )
 }
 
 internal fun parseOpen(rest: List<String>): CliCommand.Open {
