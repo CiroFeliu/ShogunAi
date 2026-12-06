@@ -65,6 +65,7 @@ sealed interface CliCommand {
         val runner: RunnerId? = null,
         val agent: String? = null,
         val json: Boolean = false,
+        val newSession: Boolean = false,
     ) : CliCommand, JsonOutput {
         override fun withJson() = copy(json = true)
     }

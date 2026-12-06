@@ -179,10 +179,22 @@ class WorkflowRulesTest {
     }
 
     @Test
+    fun `the guide names --new for another session in a checkout with the runner in use, never at session start`() {
+        val herdr = WorkflowRules.rulesFor(worktree, WorkflowTopic.PARALLEL).applicable.single { it.id == "parallel.open-new" }
+        val orca = WorkflowRules.rulesFor(worktree.copy(runner = RunnerId.ORCA), WorkflowTopic.PARALLEL).applicable.single { it.id == "parallel.open-new" }
+
+        assertTrue("`taxilane open <id | path> --herdr --new`" in herdr.text, herdr.text)
+        assertTrue("`taxilane open <id | path> --orca --new`" in orca.text, orca.text)
+        assertEquals(WorkflowCondition.RUNNER, herdr.condition)
+        assertFalse(WorkflowRules.sessionStartLines(worktree).any { "--new" in it })
+        assertFalse(WorkflowRules.sessionStartLines(worktree.copy(runner = RunnerId.ORCA)).any { "--new" in it })
+    }
+
+    @Test
     fun `an unavailable runner leaves its rules marked with the condition`() {
         val inapplicable = WorkflowRules.rulesFor(worktree.copy(runner = RunnerId.ORCA, runnerAvailable = false), WorkflowTopic.PARALLEL).inapplicable
 
-        assertEquals(listOf("parallel.open", "parallel.messages"), ids(inapplicable))
+        assertEquals(listOf("parallel.open", "parallel.open-new", "parallel.messages"), ids(inapplicable))
         assertTrue(inapplicable.all { it.condition == WorkflowCondition.RUNNER })
         assertTrue("--orca" in inapplicable.first().text)
     }

@@ -233,6 +233,8 @@ class ParseArgumentsTest {
     fun `open takes orca with an agent and json`() {
         assertEquals(CliCommand.Open("TASK-123", runner = RunnerId.ORCA), command("open", "TASK-123", "--orca"))
         assertEquals(CliCommand.Open("TASK-123", RunnerId.ORCA, agent = "codex", json = true), command("open", "--orca", "--agent", "codex", "TASK-123", "--json"))
+        assertEquals(CliCommand.Open("TASK-123", RunnerId.HERDR, newSession = true), command("open", "TASK-123", "--herdr", "--new"))
+        assertEquals(CliCommand.Open("TASK-123", RunnerId.ORCA, newSession = true), command("open", "--new", "--orca", "TASK-123"))
     }
 
     @Test

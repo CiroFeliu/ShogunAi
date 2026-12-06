@@ -83,11 +83,13 @@ internal fun parseOpen(rest: List<String>): CliCommand.Open {
     var herdr = false
     var orca = false
     var agent: String? = null
+    var newSession = false
     val remaining = ArrayDeque(rest)
     while (remaining.isNotEmpty()) {
         when (val argument = remaining.removeFirst()) {
             "--herdr" -> herdr = true
             "--orca" -> orca = true
+            "--new" -> newSession = true
             "--agent" -> agent = remaining.valueOf(argument)
             else -> {
                 if (argument.startsWith("-")) throw UsageException("unknown option '$argument' for 'open'")
@@ -102,7 +104,7 @@ internal fun parseOpen(rest: List<String>): CliCommand.Open {
         orca -> RunnerId.ORCA
         else -> null
     }
-    return CliCommand.Open(target, runner, agent)
+    return CliCommand.Open(target, runner, agent, newSession = newSession)
 }
 
 internal fun parseStatus(rest: List<String>): CliCommand.Status {

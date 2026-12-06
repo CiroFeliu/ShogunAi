@@ -5,6 +5,7 @@ import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.model.AGENT_START_SECONDS
 import dev.taxilane.domain.model.HerdrOpening
 import dev.taxilane.domain.model.FolderCommand
+import dev.taxilane.domain.model.HerdrPane
 import dev.taxilane.domain.model.HerdrPaneChoice
 import dev.taxilane.domain.model.HerdrShellDirectory
 import dev.taxilane.domain.model.HostOs
@@ -28,10 +29,24 @@ class HerdrAgentLauncher(
     private val naming = ClaudeSessionNaming(registry, isClaudeProcessAlive, timeout, pollInterval)
 
     suspend fun focusLiveAgent(workspaceId: String, folder: String? = null, expectedName: String? = null): HerdrOpening? {
-        val pane = herdr.listPanes(workspaceId).firstOrNull { it.hasLiveAgent } ?: return null
+        val live = herdr.listPanes(workspaceId).filter { it.hasLiveAgent }
+        val first = live.firstOrNull() ?: return null
+        val claude = live.filter { it.agent == CLAUDE }
+        val (pane, sessionName) = folder?.let { sessionPane(first, claude, it, expectedName) } ?: (first to null)
         herdr.focusAgent(pane.paneId)
-        val sessionName = if (pane.agent == CLAUDE && folder != null) naming.focusedSessionName(folder, expectedName) else null
         return HerdrOpening(HerdrOutcome.FOCUSED, pane.paneId, pane.agent, sessionName)
+    }
+
+    private suspend fun sessionPane(first: HerdrPane, claude: List<HerdrPane>, folder: String, expectedName: String?): Pair<HerdrPane, String?>? {
+        if (claude.isEmpty()) return null
+        val sessions = naming.preferredSessions(folder, expectedName)
+        if (sessions.isEmpty()) return null
+        val pids = claude.associateWith { herdr.paneProcesses(it.paneId)?.foregroundPids.orEmpty() }
+        val tied = sessions.firstNotNullOfOrNull { (session, name) ->
+            claude.firstOrNull { session.pid in pids.getValue(it) }?.let { it to name }
+        }
+        val unchecked = pids.values.all { it.isEmpty() }
+        return tied ?: (first to sessions.singleOrNull()?.let { (_, name) -> name.takeIf { unchecked && first.agent == CLAUDE && claude.size == 1 } })
     }
 
     suspend fun paneForAgent(workspaceId: String, folder: String): HerdrPaneChoice {

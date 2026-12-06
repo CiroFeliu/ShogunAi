@@ -635,6 +635,18 @@ class MultirepoCommandsTest {
     }
 
     @Test
+    fun `open with --new in the multirepo folder is a usage error that opens nothing`() {
+        groupTask1()
+
+        assertEquals(2, cli().run(listOf("open", "TASK-1", "--herdr", "--new")))
+        assertEquals(2, cli().run(listOf("open", "--herdr", "--new")))
+
+        assertTrue(err.contains("--new opens another session in a single repository's checkout"), err.toString())
+        assertTrue(herdr.opened.isEmpty())
+        assertTrue(herdr.createdWorkspaces.isEmpty())
+    }
+
+    @Test
     fun `open without a target opens the multirepo agent in its own workspace`() {
         source.agents[folder] = AgentLaunchConfig(agentCommand = "claude", useHeadroom = false)
 

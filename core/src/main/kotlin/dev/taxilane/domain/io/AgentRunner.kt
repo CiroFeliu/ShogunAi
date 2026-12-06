@@ -15,7 +15,12 @@ interface AgentRunner {
 
     fun isInstalled(): Boolean
 
-    suspend fun openWorktree(config: ProjectConfig, worktree: Worktree, agent: AgentLaunchConfig = config.agentLaunchConfig): Result<RunnerOpening>
+    suspend fun openWorktree(
+        config: ProjectConfig,
+        worktree: Worktree,
+        agent: AgentLaunchConfig = config.agentLaunchConfig,
+        newSession: Boolean = false,
+    ): Result<RunnerOpening>
 
     suspend fun openGroup(group: WorktreeGroup): Result<List<GroupRunnerOpening>>
 

@@ -70,6 +70,35 @@ class AgentRunnersTest {
     }
 
     @Test
+    fun `a new session in Herdr opens a tab even with a live agent`() = runTest {
+        val client = FakeHerdrClient(
+            alreadyOpen = setOf(appTask),
+            panes = listOf(HerdrPane("w1:p1", "w1", appTask, agent = "claude", agentStatus = "working")),
+        )
+
+        val opening = herdr(client).openWorktree(world.appProject.config, Worktree(appTask, "feature/TASK-1"), newSession = true).getOrThrow()
+
+        assertEquals(RunnerOutcome.STARTED_AGENT, opening.outcome)
+        assertEquals("w1:p2", opening.handle)
+        assertEquals(1, client.tabs.size)
+        assertTrue(client.focusedAgents.isEmpty())
+    }
+
+    @Test
+    fun `a new session in Orca starts a terminal even with a live agent`() = runTest {
+        val client = FakeOrcaClient(
+            terminals = mapOf(appTask to listOf(OrcaTerminal("term_agent", appTask))),
+            agents = mapOf("term_agent" to "claude"),
+        )
+
+        val opening = orca(client).openWorktree(world.appProject.config, Worktree(appTask, "feature/TASK-1"), newSession = true).getOrThrow()
+
+        assertEquals(RunnerOutcome.STARTED_AGENT, opening.outcome)
+        assertEquals(1, client.created.size)
+        assertTrue(client.switched.isEmpty())
+    }
+
+    @Test
     fun `a worktree opened in Orca reports its terminal as the handle`() = runTest {
         val opening = orca(FakeOrcaClient()).openWorktree(world.appProject.config, Worktree(appTask, "feature/TASK-1")).getOrThrow()
 

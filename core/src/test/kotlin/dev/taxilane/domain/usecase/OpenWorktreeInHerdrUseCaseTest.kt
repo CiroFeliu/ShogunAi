@@ -289,4 +289,77 @@ class OpenWorktreeInHerdrUseCaseTest {
 
         assertEquals(listOf("w1:p1" to "cd -- '$repository' && headroom wrap claude -n main-repo"), herdr.ran)
     }
+
+    @Test
+    fun `a new session in a workspace with a live agent opens a tab with the environment and leaves the live pane alone`() = runTest {
+        val herdr = FakeHerdrClient(
+            alreadyOpen = setOf(task.path),
+            panes = listOf(HerdrPane("w1:p1", "w1", task.path, agent = "claude", agentStatus = "working")),
+        )
+        val registry = FakeClaudeSessionRegistry(
+            listOf(ClaudeSession(42, task.path, "main-repo-task-8")),
+            started = herdr::startedClaudeSessions,
+        )
+
+        val opening = useCase(herdr, provisioning("PORT" to "\${port}"), registry = registry)(task, newSession = true).getOrThrow()
+
+        assertEquals(HerdrOpening(HerdrOutcome.STARTED_AGENT, "w1:p2", config.agentLaunchConfig.displayName, "main-repo-task-8-2"), opening)
+        assertEquals(FakeHerdrClient.Tab("w1", task.path, listOf("PORT" to "20000")), herdr.tabs.single())
+        assertEquals(listOf("w1:p2" to "${inTask}headroom wrap claude -n main-repo-task-8-2"), herdr.ran)
+        assertTrue(herdr.focusedAgents.isEmpty())
+        assertTrue(herdr.splits.isEmpty())
+        assertTrue(herdr.closed.isEmpty())
+        assertTrue(herdr.processReads.isEmpty())
+    }
+
+    @Test
+    fun `a new session's tab gets a pane id no pane of the workspace has`() = runTest {
+        val herdr = FakeHerdrClient(
+            alreadyOpen = setOf(task.path),
+            panes = listOf(HerdrPane("w1:p1", "w1", task.path), HerdrPane("w1:p2", "w1", task.path, agent = "claude", agentStatus = "working")),
+        )
+
+        val opening = useCase(herdr)(task, newSession = true).getOrThrow()
+
+        assertEquals("w1:p3", opening.paneId)
+        assertEquals(listOf("w1:p3" to "${inTask}headroom wrap claude -n main-repo-task-8"), herdr.ran)
+    }
+
+    @Test
+    fun `a new session in a workspace that isn't open opens it as usual`() = runTest {
+        val herdr = FakeHerdrClient()
+
+        val opening = useCase(herdr, provisioning("PORT" to "\${port}"))(task, newSession = true).getOrThrow()
+
+        assertEquals(HerdrOpening(HerdrOutcome.OPENED, "w1:p2", config.agentLaunchConfig.displayName), opening)
+        assertTrue(herdr.tabs.isEmpty())
+        assertEquals(FakeHerdrClient.Split("w1:p1", task.path, listOf("PORT" to "20000")), herdr.splits.single())
+        assertEquals(listOf("w1:p1"), herdr.closed)
+    }
+
+    @Test
+    fun `a new session whose agent never starts fails naming the tab's pane and leaves the tab open`() = runTest {
+        val herdr = FakeHerdrClient(alreadyOpen = setOf(task.path), startsAgents = false)
+
+        val error = useCase(herdr)(task, newSession = true).exceptionOrNull()
+
+        assertIs<WorktreeError.HerdrAgentNotStarted>(error)
+        assertEquals("w1:p2", error.paneId)
+        assertEquals("headroom wrap claude -n main-repo-task-8", error.command)
+        assertTrue(herdr.closed.isEmpty())
+    }
+
+    @Test
+    fun `a new session in the main checkout opens a tab there`() = runTest {
+        val herdr = FakeHerdrClient(
+            alreadyOpen = setOf(repository),
+            panes = listOf(HerdrPane("w1:p1", "w1", repository, agent = "claude", agentStatus = "idle")),
+        )
+        val codex = AgentLaunchConfig(agentCommand = "codex", useHeadroom = false)
+
+        useCase(herdr)(Worktree(path = repository, branch = "main", isMain = true), codex, newSession = true).getOrThrow()
+
+        assertEquals(FakeHerdrClient.Tab("w1", repository, emptyList()), herdr.tabs.single())
+        assertEquals(listOf("w1:p2" to "cd -- '$repository' && codex"), herdr.ran)
+    }
 }
