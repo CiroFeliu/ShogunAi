@@ -6,8 +6,10 @@ Run several AI coding agents in parallel on the same machine without them steppi
 
 - Creating and removing isolated **Git worktrees**.
 - Provisioning the local files needed to build (e.g. Android's `local.properties`), declared in a `.taxilane.json` versioned in the repository or in `.worktreeinclude`.
-- Giving each worktree its own environment: ports, an Android emulator, an iOS simulator, bounded Gradle daemons and a shared Xcode compilation cache.
+- Giving each worktree its own environment: ports, an Android emulator, an iOS simulator, a Docker Compose project, bounded Gradle daemons and a shared Xcode compilation cache.
 - Preparing the exact state an AI agent (Claude Code, Codex, Cursor, Herdr…) needs to start working on a task immediately, with no manual context switching.
+
+Besides keeping agents from colliding, this saves the tokens an agent would spend on problems that aren't code: debugging a taken port, a missing `.env` or an emulator app another agent overwrote, chasing a bug that is really another agent's code running in a shared Docker Compose project, or copying files and setting things up at the start of every session.
 
 ## Project status
 

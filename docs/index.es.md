@@ -6,8 +6,10 @@ Ejecuta varios agentes de IA en paralelo en la misma máquina sin que se pisen e
 
 - Creación y eliminación de **Git worktrees** aislados.
 - Aprovisionamiento de los archivos locales necesarios para compilar (p. ej. `local.properties` de Android), declarados en un `.taxilane.json` versionado en el repositorio o en `.worktreeinclude`.
-- Dar a cada worktree su propio entorno: puertos, un emulador de Android, un simulador de iOS, daemons de Gradle acotados y una caché de compilación de Xcode compartida.
+- Dar a cada worktree su propio entorno: puertos, un emulador de Android, un simulador de iOS, un proyecto de Docker Compose, daemons de Gradle acotados y una caché de compilación de Xcode compartida.
 - Preparación del estado exacto que necesita un agente de IA (Claude Code, Codex, Cursor, Herdr…) para empezar a trabajar de inmediato en una tarea, sin cambios de contexto manuales.
+
+Además de evitar que los agentes choquen, así se ahorran los tokens que un agente gastaría en problemas que no son de código: depurar un puerto ocupado, un `.env` que falta o la app del emulador que otro agente sobrescribió, perseguir un fallo que en realidad es el código de otro agente corriendo en un proyecto de Docker Compose compartido, o copiar ficheros y configurar cosas al empezar cada sesión.
 
 ## Estado del proyecto
 
