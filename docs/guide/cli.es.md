@@ -434,6 +434,26 @@ Cada paso se ejecuta aunque falle uno anterior. El comando informa de lo que ha 
 
 El comando `shogun` de transición, que todos los instaladores ponen junto a `taxilane`, imprime en la salida de error que `shogun` ahora es `taxilane` y ejecuta `taxilane` con los mismos argumentos, entrada y código de salida.
 
+### `uninstall`
+
+```text
+taxilane uninstall [--yes] [--json]
+```
+
+Quita todo lo que Taxilane añadió a esta máquina fuera de los ficheros de su propia app, para que no quede nada al quitar la app:
+
+- Los hooks de Taxilane en los ajustes de usuario de Claude Code (`CLAUDE_CONFIG_DIR` o `~/.claude`), conservando el resto de hooks y ajustes.
+- El bloque de la guía en las instrucciones de Codex (`$CODEX_HOME/AGENTS.md` o `~/.codex/AGENTS.md`) y de Gemini (`~/.gemini/GEMINI.md`), conservando el resto de cada fichero.
+- El script de init de Gradle que escribió `simulator gradle-init install`.
+- El lanzador `taxilane` que creó la app de escritorio y, en Windows, la entrada del `PATH` que añadió. Un lanzador enlazado por Homebrew o Scoop no se toca.
+- `~/.taxilane`, lo último.
+
+Lista lo que ha encontrado, una línea por elemento con su ruta, y pregunta `[y/N]` salvo con `--yes` (o `-y`). Si no queda nada lo dice y sale con `0`, sin crear nada. Nunca toca repositorios, worktrees, el `.claude/settings.json` o el `AGENTS.md` de un proyecto, ni la configuración de Git. El plugin de Taxilane para Herdr se queda: la salida da el comando `herdr plugin` que lo quita.
+
+Si un elemento no se puede quitar, los demás se quitan igualmente, el fallo se informa con su ruta y su motivo, y el comando sale con `1`. Se niega a ejecutarse mientras la app de escritorio está abierta: ciérrala antes, o usa «Desinstalar Taxilane…» en sus preferencias, que quita los mismos elementos y cierra la app.
+
+`--json` solo lista los elementos salvo con `--yes`, y nunca pregunta; imprime `applied`, `items` (cada uno `{ "kind", "path", "outcome" }`, con `outcome` `pending`, `removed` o `failed` y un `error` cuando ha fallado) y `notes`. `kind` es uno de `claude-hooks`, `codex-guide`, `gemini-guide`, `gradle-init-script`, `command-line-tool` y `taxilane-folder`.
+
 ### `android`
 
 ```text
@@ -630,7 +650,7 @@ taxilane xcode trim [--dry-run]
 
 ## Salida JSON
 
-Además de `status --json`, todos los comandos que informan de un resultado aceptan `--json`: `new`, `base`, `provision`, `trust`, `remove`, `repair`, `open`, `clean`, `gradle`, `gradle stop`, `stacks`, `maven`, `maven stop`, `compose`, `compose up`, `compose build`, `compose down`, `compose prune`, `pool status`, `pool trim`, `pool acquire`, `pool release`, `device`, `project add`, `project list`, `project remove`, `xcode`, `xcode clean`, `xcode trim`, `emulator`, `simulator`, `hooks`, `doctor`, `android` y `guide install|uninstall|status` (no `simulator gradle-init`, `env`, `hook`, `help` ni `--version`; en ellos es una opción desconocida y sale con `2`). La opción puede ir en cualquier posición tras el comando.
+Además de `status --json`, todos los comandos que informan de un resultado aceptan `--json`: `new`, `base`, `provision`, `trust`, `remove`, `repair`, `open`, `clean`, `gradle`, `gradle stop`, `stacks`, `maven`, `maven stop`, `compose`, `compose up`, `compose build`, `compose down`, `compose prune`, `pool status`, `pool trim`, `pool acquire`, `pool release`, `device`, `project add`, `project list`, `project remove`, `xcode`, `xcode clean`, `xcode trim`, `emulator`, `simulator`, `hooks`, `doctor`, `android`, `uninstall` y `guide install|uninstall|status` (no `simulator gradle-init`, `env`, `hook`, `help` ni `--version`; en ellos es una opción desconocida y sale con `2`). La opción puede ir en cualquier posición tras el comando.
 
 Las reglas son las mismas para todos:
 

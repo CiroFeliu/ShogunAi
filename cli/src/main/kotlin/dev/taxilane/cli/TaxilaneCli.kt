@@ -98,6 +98,10 @@ import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.findWorktreeTarget
 import dev.taxilane.domain.usecase.HerdrAgentLauncher
 import dev.taxilane.domain.usecase.HerdrPluginHealth
+import dev.taxilane.domain.usecase.MachineUninstall
+import dev.taxilane.domain.usecase.MachineUninstallPaths
+import dev.taxilane.domain.model.GuideAgentPaths
+import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginState
 import dev.taxilane.domain.model.HerdrPluginStatus
@@ -230,6 +234,7 @@ class TaxilaneCli(
         userPath = PowerShellUserPath(engine.ports.executor),
     ),
     private val legacy: LegacyCli? = null,
+    private val installChannel: (suspend () -> InstallChannel)? = null,
 ) {
     private val ports = engine.ports
     private val executor = ports.executor
@@ -373,6 +378,7 @@ class TaxilaneCli(
             is AndroidCliCommand -> AndroidCliCommands(ports.androidCli, ports.androidCliPreferences, androidSkillFolders()::installed) { out.line(it) }.run(command)
             CliCommand.HookSessionStart -> hookSessionStart().also { if (it == EXIT_OK) legacy?.let { found -> found.sessionStartLines().forEach { line -> out.line(line) } } }
             is CliCommand.Migrate -> legacy?.migrate(command) ?: EXIT_FAILURE
+            is UninstallCommand -> UninstallCommands(::machineUninstall, { fileManager.exists(files.appLock.toString()) && appLock.isHeldByAnyInstance() }, { out.line(it) }, { err.line(it) }, ::confirm).run(command)
             CliCommand.HookHerdr -> hookHerdr()
             is CliCommand.HookOrca -> hookOrca(command.action)
             CliCommand.HookAgentState -> hookAgentState()
@@ -2043,10 +2049,7 @@ class TaxilaneCli(
         else -> "file" to absolute(command.file!!)
     }
 
-    private fun guideAgentPath(agent: String): String = when (agent) {
-        "codex" -> (environmentVariable(CODEX_HOME)?.takeIf { it.isNotBlank() } ?: "$userHome/.codex").trimEnd('/') + "/AGENTS.md"
-        else -> "$userHome/.gemini/GEMINI.md"
-    }
+    private fun guideAgentPath(agent: String): String = GuideAgentPaths.forAgent(agent, environmentVariable(GuideAgentPaths.CODEX_HOME), userHome)
 
     private suspend fun projectInstructionsPath(): String =
         engine.resolveRepository(workingDirectory).getOrThrow().trimEnd('/') + "/AGENTS.md"
@@ -3024,6 +3027,15 @@ class TaxilaneCli(
 
     private val herdrPluginHealth by lazy { HerdrPluginHealth(herdr) }
 
+    private fun machineUninstall() = MachineUninstall(
+        fileManager,
+        kmpTestWiring,
+        commandLineTool,
+        MachineUninstallPaths(userHooksSettingsPath(), guideAgentPath(GuideAgentPaths.CODEX), guideAgentPath(GuideAgentPaths.GEMINI), files.folder.toString()),
+        herdrPluginHealth,
+        installChannel,
+    )
+
     private fun printHerdrPluginStatus(status: HerdrPluginStatus) {
         val plugin = status.plugin
         val source = plugin?.let { listOfNotNull(it.sourceKind, it.root).joinToString(":") }.orEmpty()
@@ -3281,7 +3293,6 @@ class TaxilaneCli(
         private const val COMPOSE_SESSION_HINT = "Start its Docker Compose services with `taxilane compose up` (`--build` to rebuild)."
         private const val APPROVAL_QUESTION = "Approve them on this machine? [y/N] "
         private const val CLAUDE_CONFIG_DIR = "CLAUDE_CONFIG_DIR"
-        private const val CODEX_HOME = "CODEX_HOME"
         private const val HERDR_PROBE_MILLIS = 2_000L
         private const val IGNORED_DECLARED_AGENT =
             "The declaration's agent is ignored; set the multirepo agent on this machine with 'taxilane multirepo agent'."

@@ -33,6 +33,13 @@ Alternative: have the CLI call each existing command in turn. Rejected: the desk
 ### Guide agents' paths move into `core`
 A small `GuideAgentPaths` in `core` computes the Codex and Gemini instructions files from the environment and home. `TaxilaneCli.guideAgentPath` delegates to it, so `guide install` and `uninstall` can't disagree.
 
+### Homebrew's link is never listed
+The cask's `binary` stanza links `taxilane` to `Taxilane.app/Contents/MacOS/Taxilane`, the same target the app's "Install command-line tool" links to, and the app may put its link in the same Homebrew folder, so `CommandLineTool` can't tell them apart. `MachineUninstall` takes the install channel (`DetectInstallChannelUseCase`) and skips the launcher when it is `HOMEBREW`; `brew uninstall` removes the cask's link itself. Scoop isn't affected: its shim lives in Scoop's `shims` folder, and only a `taxilane.cmd` with the app's marker in `~/.taxilane/bin` counts as the app's, so skipping it there would leave the app's `PATH` entry behind.
+Alternative: compare the link's folder with Homebrew's prefix. Rejected: the app can create its link there too.
+
+### The end-to-end test never removes
+`CommandLineTool` looks at the machine's real bin folders (`/opt/homebrew/bin`, `/usr/local/bin`), which the e2e sandbox can't redirect, and an early version of the test removed a developer's Homebrew link. The end-to-end test only runs `uninstall --json` without `--yes`: it checks every sandbox item is listed, and that a clean sandbox lists nothing and creates no `~/.taxilane`. Removal is covered by the unit tests with fakes. Running `--yes` end to end needs those folders to become configurable for tests first.
+
 ### Herdr note uses the existing removal step
 `HerdrPluginHealth` gains a public `removalStep(status)` (the private `removal` it already has: `unlink` for a linked plugin, `uninstall` otherwise). The note prints `herdr <arguments>`. Reading the plugin list is read-only (`herdr plugin list --json`).
 
@@ -67,7 +74,7 @@ Text: one line per item, `  - <label>  <path>`, then `[y/N]`; after removing, `R
 ## Risks / Trade-offs
 
 - [Windows: deleting `taxilane.cmd` while `cmd.exe` is running it can print "The batch file cannot be found." after the command ends] → harmless; the removal already happened, and the guide mentions it.
-- [Something in the CLI's start-up creates `~/.taxilane` before the uninstall runs, breaking the second-run no-op] → an end-to-end test runs `uninstall --yes` twice against a temporary home and checks the folder is absent after both.
+- [Something in the CLI's start-up creates `~/.taxilane` before the uninstall runs, breaking the second-run no-op] → an end-to-end test runs `uninstall --json` against a clean temporary home and checks the folder is still absent.
 - [The desktop app's background work writes into `~/.taxilane` between the deletion and `exitApplication()`] → the window is a few milliseconds; the next run of `taxilane uninstall` cleans it.
 - [Old Homebrew without combined zap dispatch leaves hooks and guide blocks behind] → the guide says to run `taxilane uninstall` first if Homebrew is older, and `trash` still removes the folder.
 - [Scoop's `$cmd` variable changes in a future Scoop] → the smoke test on Windows runs `scoop uninstall` and checks the setup is gone.

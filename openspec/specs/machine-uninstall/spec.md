@@ -1,10 +1,10 @@
-# Spec Delta
+# machine-uninstall Specification
 
 ## Purpose
 
 Lets a user remove everything Taxilane added to their machine with one command or one action in the desktop app, and lets each installation channel reach it, so uninstalling never leaves hooks, guide blocks, scripts, launchers or data behind.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: What the uninstall removes
 `taxilane uninstall` SHALL remove, when present: Taxilane's entries in the user-level Claude Code settings, the Taxilane guide block in Codex's and Gemini's user instructions files, the Gradle init script, the command-line launcher the desktop app created together with the `PATH` entry it added, and the user's Taxilane folder (`~/.taxilane`). The folder SHALL be removed last.
@@ -28,7 +28,7 @@ Lets a user remove everything Taxilane added to their machine with one command o
 The uninstall SHALL NOT touch repositories, worktrees, project-level Claude Code settings, project instruction files, a launcher it didn't create (such as the one Homebrew or Scoop links), Git or tool configuration, or any file outside the items it lists. Tools Taxilane integrates with through their own plugin systems SHALL be mentioned with the command that removes them, not changed.
 
 #### Scenario: A package manager's launcher is kept
-- **GIVEN** `taxilane` is linked by Homebrew and the app created no launcher
+- **GIVEN** Taxilane installed with the Homebrew cask, which links `taxilane` to the app's launcher
 - **WHEN** the user runs `taxilane uninstall --yes`
 - **THEN** Homebrew's link is still there and the list didn't mention a launcher
 
