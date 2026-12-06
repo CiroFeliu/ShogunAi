@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.taxilane.domain.model.CapacityProfile
 import dev.taxilane.domain.model.DerivedDataQuotaMode
-import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.ui.components.Field
 import dev.taxilane.ui.components.Spacing
 import dev.taxilane.ui.i18n.LocalStrings
@@ -52,7 +51,10 @@ fun ResourcesSection(resources: ResourcePreferences) {
         }
     }
     if (resources.settings.profile == CapacityProfile.CUSTOM) {
-        resources.kinds.forEach { kind -> CustomLimitRow(resources, kind) }
+        resources.kinds.forEach { kind ->
+            CustomLimitRow(strings.resourceKindLabel(kind), resources.draft(kind), { resources.edit(kind, it) }, { resources.setUnlimited(kind, it) })
+        }
+        CustomLimitRow(strings.buildSlotsLabel, resources.buildSlotsDraft, resources::editBuildSlots, resources::setBuildSlotsUnlimited)
     }
     if (resources.showsDerivedDataQuota) {
         DerivedDataQuotaRow(resources)
@@ -148,15 +150,14 @@ private fun DerivedDataQuotaRow(resources: ResourcePreferences) {
 }
 
 @Composable
-private fun CustomLimitRow(resources: ResourcePreferences, kind: ResourceKind) {
+private fun CustomLimitRow(label: String, draft: CustomLimitDraft, onEdit: (String) -> Unit, onUnlimited: (Boolean) -> Unit) {
     val strings = LocalStrings.current
-    val draft = resources.draft(kind)
     Column(modifier = Modifier.padding(start = Spacing.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(strings.resourceKindLabel(kind), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(140.dp))
+            Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(140.dp))
             Field(
                 value = draft.text,
-                onValueChange = { resources.edit(kind, it) },
+                onValueChange = onEdit,
                 isError = draft.invalid,
                 enabled = !draft.unlimited,
                 modifier = Modifier.width(88.dp),
@@ -165,7 +166,7 @@ private fun CustomLimitRow(resources: ResourcePreferences, kind: ResourceKind) {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.toggleable(
                     value = draft.unlimited,
-                    onValueChange = { resources.setUnlimited(kind, it) },
+                    onValueChange = onUnlimited,
                     role = Role.Checkbox,
                 ),
             ) {

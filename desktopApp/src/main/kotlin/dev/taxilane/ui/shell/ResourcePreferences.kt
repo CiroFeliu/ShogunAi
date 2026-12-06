@@ -28,6 +28,9 @@ class ResourcePreferences(
     var drafts by mutableStateOf(draftsOf(settings.custom))
         private set
 
+    var buildSlotsDraft by mutableStateOf(limitDraftOf(settings.custom.buildSlots))
+        private set
+
     var quotaDraft by mutableStateOf(quotaDraftOf(settings))
         private set
 
@@ -58,25 +61,25 @@ class ResourcePreferences(
     fun draft(kind: ResourceKind): CustomLimitDraft = drafts.getValue(kind)
 
     fun edit(kind: ResourceKind, text: String) {
-        val trimmed = text.trim()
-        val number = trimmed.toIntOrNull()?.takeIf { it > 0 }
-        if (number == null) {
-            drafts = drafts + (kind to CustomLimitDraft(text, unlimited = false, invalid = true))
-            return
-        }
-        drafts = drafts + (kind to CustomLimitDraft(number.toString(), unlimited = false))
-        saveCustom(kind, number)
+        drafts = drafts + (kind to positiveDraft(text) { saveCustom(kind, it) })
     }
 
     fun setUnlimited(kind: ResourceKind, unlimited: Boolean) {
-        if (unlimited) {
-            drafts = drafts + (kind to CustomLimitDraft("", unlimited = true))
-            saveCustom(kind, null)
-        } else {
-            val restored = settings.custom.forKind(kind) ?: DEFAULT_CUSTOM_LIMIT
-            drafts = drafts + (kind to CustomLimitDraft(restored.toString(), unlimited = false))
-            saveCustom(kind, restored)
-        }
+        drafts = drafts + (kind to toggledDraft(unlimited, settings.custom.forKind(kind)) { saveCustom(kind, it) })
+    }
+
+    fun editBuildSlots(text: String) {
+        buildSlotsDraft = positiveDraft(text) { saveBuildSlots(it) }
+    }
+
+    fun setBuildSlotsUnlimited(unlimited: Boolean) {
+        buildSlotsDraft = toggledDraft(unlimited, settings.custom.buildSlots, ::saveBuildSlots)
+    }
+
+    private fun toggledDraft(unlimited: Boolean, stored: Int?, store: (Int?) -> Unit): CustomLimitDraft {
+        val limit = if (unlimited) null else stored ?: DEFAULT_CUSTOM_LIMIT
+        store(limit)
+        return limitDraftOf(limit)
     }
 
     fun editQuota(text: String) {
@@ -90,14 +93,14 @@ class ResourcePreferences(
     }
 
     fun editLease(text: String) {
-        leaseDraft = minutesDraft(text) { save(settings.copy(leaseMinutes = it)) }
+        leaseDraft = positiveDraft(text) { save(settings.copy(leaseMinutes = it)) }
     }
 
     fun editDesktopTurn(text: String) {
-        desktopTurnDraft = minutesDraft(text) { save(settings.copy(desktopTurnMinutes = it)) }
+        desktopTurnDraft = positiveDraft(text) { save(settings.copy(desktopTurnMinutes = it)) }
     }
 
-    private fun minutesDraft(text: String, store: (Int) -> Unit): CustomLimitDraft {
+    private fun positiveDraft(text: String, store: (Int) -> Unit): CustomLimitDraft {
         val number = text.trim().toIntOrNull()?.takeIf { it > 0 } ?: return CustomLimitDraft(text, unlimited = false, invalid = true)
         store(number)
         return CustomLimitDraft(number.toString(), unlimited = false)
@@ -125,6 +128,10 @@ class ResourcePreferences(
         save(settings.copy(custom = updated))
     }
 
+    private fun saveBuildSlots(limit: Int?) {
+        save(settings.copy(custom = settings.custom.copy(buildSlots = limit)))
+    }
+
     private fun save(updated: ResourceSettings) {
         settings = updated
         repository.save(updated)
@@ -139,10 +146,9 @@ class ResourcePreferences(
         )
 
         private fun draftsOf(custom: ResourceLimits): Map<ResourceKind, CustomLimitDraft> =
-            ResourceKind.entries.associateWith { kind ->
-                val limit = custom.forKind(kind)
-                CustomLimitDraft(limit?.toString().orEmpty(), unlimited = limit == null)
-            }
+            ResourceKind.entries.associateWith { kind -> limitDraftOf(custom.forKind(kind)) }
+
+        private fun limitDraftOf(limit: Int?) = CustomLimitDraft(limit?.toString().orEmpty(), unlimited = limit == null)
 
         val NONE = ResourcePreferences(
             repository = NoResourceLimits,

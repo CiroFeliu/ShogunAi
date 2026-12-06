@@ -524,6 +524,7 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
         limitText(limits.simulators, "simuladores de iOS: sin límite") { if (it == 1) "1 simulador de iOS" else "$it simuladores de iOS" }
             .takeIf { includeSimulators },
         limitText(limits.gradleDaemons, "daemons de Gradle: sin límite") { if (it == 1) "1 daemon de Gradle" else "$it daemons de Gradle" },
+        limitText(limits.buildSlots, "builds: sin límite") { if (it == 1) "1 build a la vez" else "$it builds a la vez" },
     ).joinToString(" · ")
     private fun limitText(limit: Int?, noLimit: String, count: (Int) -> String) = if (limit == null) noLimit else count(limit)
     override fun resourceKindLabel(kind: ResourceKind) = when (kind) {
@@ -574,6 +575,23 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
         "Espera el escritorio, nº $position desde las $since" + (if (holder == null) "" else ", detrás de $holder")
     override val physicalDevicesTitle = "Dispositivos"
     override val machineStatusDevices = "Dispositivos"
+    override val buildSlotsLabel = "Builds a la vez"
+    override val buildSlotsTitle = "Builds"
+    override val machineStatusBuilds = "Builds"
+    override fun buildSlotsSummary(running: Int, limit: Int?, waiting: Int) = listOfNotNull(
+        "${poolSummary(running, limit)} en marcha",
+        "$waiting esperando".takeIf { waiting > 0 },
+    ).joinToString(" · ")
+    override val buildSlotsExplanation = "Los builds pesados lanzados con taxilane build run ocupan uno de los huecos de build de la máquina, compartidos por todos los repositorios; los demás esperan en la cola hasta que se libera uno."
+    override fun buildSlotsLimit(limit: Int?) = when (limit) {
+        null -> "El perfil de capacidad de Preferencias no limita los builds."
+        1 -> "El perfil de capacidad de Preferencias da 1 hueco de build."
+        else -> "El perfil de capacidad de Preferencias da $limit huecos de build."
+    }
+    override val buildSlotsIdle = "No hay ningún build en marcha."
+    override fun buildRunningSince(since: String) = "En marcha desde las $since"
+    override val buildSlotsWaitingTitle = "Esperando"
+    override fun buildWaitingSince(since: String) = "Esperando desde las $since"
     override fun physicalDevicesSummary(connected: Int, held: Int) = "$connected conectados · $held en uso"
     override val physicalDevicesExplanation =
         "Teléfonos y tabletas conectados por USB o en la red, prestados a los agentes de un worktree a la vez con taxilane device acquire. Retira un teléfono personal para que ningún agente lo use."

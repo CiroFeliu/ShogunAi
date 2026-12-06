@@ -18,7 +18,7 @@ class ResolveResourceLimitsUseCase(
 
     fun desktopTurnDuration(): Duration = runCatching { repository.load() }.getOrDefault(ResourceSettings()).desktopTurnDuration
 
-    fun buildSlots(): Int? = buildSlotsFor(runCatching { repository.load() }.getOrDefault(ResourceSettings()).profile, capacity)
+    fun buildSlots(): Int? = invoke().buildSlots
 
     fun limitsFor(settings: ResourceSettings): ResourceLimits = limitsFor(settings.profile, settings.custom)
 
@@ -36,7 +36,8 @@ class ResolveResourceLimitsUseCase(
         val devices = minOf((gigabytes - DEVICE_MEMORY_RESERVE_GB) / MEMORY_PER_UNIT_GB, cores / CORES_PER_DEVICE)
             .coerceIn(1, MAX_AUTOMATIC_DEVICES)
         val daemons = (gigabytes / MEMORY_PER_UNIT_GB).coerceIn(MIN_AUTOMATIC_DAEMONS, MAX_AUTOMATIC_DAEMONS)
-        return ResourceLimits(emulators = devices, simulators = devices, gradleDaemons = daemons)
+        val builds = minOf(gigabytes / MEMORY_PER_BUILD_GB, cores / CORES_PER_BUILD).coerceIn(1, MAX_AUTOMATIC_BUILD_SLOTS)
+        return ResourceLimits(emulators = devices, simulators = devices, gradleDaemons = daemons, buildSlots = builds)
     }
 
     private companion object {
@@ -46,5 +47,8 @@ class ResolveResourceLimitsUseCase(
         const val MAX_AUTOMATIC_DEVICES = 4
         const val MIN_AUTOMATIC_DAEMONS = 2
         const val MAX_AUTOMATIC_DAEMONS = 8
+        const val MEMORY_PER_BUILD_GB = 16
+        const val CORES_PER_BUILD = 4
+        const val MAX_AUTOMATIC_BUILD_SLOTS = 4
     }
 }

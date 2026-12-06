@@ -574,7 +574,7 @@ Heavy builds and test runs (Gradle, Maven, `xcodebuild`, `swift build` and `swif
 
 When every slot is taken, `run` waits in line, first in, first out across every repository, for 30 minutes at most or the minutes given with `--wait-timeout`, printing on standard error its place in the line and the worktrees whose builds hold the slots, only when that changes. When the wait times out it exits with `1` without running the command. Agents run it in the background or with a long shell timeout.
 
-The number of slots follows the [capacity profile](providers.md#capacity) in Preferences › Resources: 1 with Light, 2 with Balanced, no limit with One per worktree, and with Automatic one per 16 GB of memory and at most one per 4 cores, between 1 and 4; Custom uses the Automatic number. `status` prints the slots in use, each running build with its command and since when, and the builds waiting in order. The turn is cooperative: with the hooks installed, Claude Code turns away a heavy build run outside it and tells the agent to run it through `taxilane build run --` ([`hook build-turn`](#agent-hooks)).
+The number of slots follows the [capacity profile](providers.md#capacity) in Preferences › Resources: 1 with Light, 2 with Balanced, no limit with One per worktree, and with Automatic one per 16 GB of memory and at most one per 4 cores, between 1 and 4; Custom uses its own "Builds at once" number, which can also be no limit. `status` prints the slots in use, each running build with its command and since when, and the builds waiting in order. The turn is cooperative: with the hooks installed, Claude Code turns away a heavy build run outside it and tells the agent to run it through `taxilane build run --` ([`hook build-turn`](#agent-hooks)).
 
 ### `device`
 

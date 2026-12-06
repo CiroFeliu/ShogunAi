@@ -13,5 +13,6 @@ fun MachineView(resource: MachineResource, machine: MachineResources, onOpenWork
         MachineResource.COMPOSE_PROJECTS -> ComposeProjectsView(machine, onOpenWorktree)
         MachineResource.DESKTOP_TURN -> DesktopTurnView(machine, onOpenWorktree)
         MachineResource.PHYSICAL_DEVICES -> PhysicalDevicesView(machine, onOpenWorktree)
+        MachineResource.BUILD_SLOTS -> BuildSlotsView(machine, onOpenWorktree)
     }
 }

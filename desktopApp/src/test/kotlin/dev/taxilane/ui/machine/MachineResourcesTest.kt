@@ -4,6 +4,8 @@ import dev.taxilane.domain.model.RefreshCadence
 import dev.taxilane.ui.WindowActivity
 import dev.taxilane.domain.model.PackageCacheSizes
 import dev.taxilane.domain.model.CapacityProfile
+import dev.taxilane.domain.model.BuildSlot
+import dev.taxilane.domain.model.BuildTurnState
 import dev.taxilane.domain.model.DesktopTurn
 import dev.taxilane.domain.model.DesktopTurnRelease
 import dev.taxilane.domain.model.DesktopTurnState
@@ -143,6 +145,7 @@ class MachineResourcesTest {
 
     private fun useCases(
         calls: Calls,
+        buildTurn: () -> BuildTurnState = { BuildTurnState.EMPTY },
         emulators: Map<String, WorktreeEmulator> = emptyMap(),
         running: Map<String, EmulatorState> = emptyMap(),
         simulators: Map<String, WorktreeSimulator> = emptyMap(),
@@ -212,6 +215,7 @@ class MachineResourcesTest {
         readSimulatorOrphans = { Result.success(orphans) },
         deleteSimulators = { udids -> calls.deletedSimulators += udids; Result.success(udids) },
         resolveDerivedDataQuota = resolveQuota,
+        readBuildTurn = { runCatching { buildTurn() } },
     )
 
     private fun gradlePool(limit: Int, daemons: List<DaemonProcess>) = PoolUsage(
@@ -258,7 +262,7 @@ class MachineResourcesTest {
         )
 
         assertEquals(listOf(MachineResource.GRADLE_DAEMONS), machine.visibleResources)
-        assertEquals(setOf(MachineResource.GRADLE_DAEMONS, MachineResource.DESKTOP_TURN), machine.overviewResources.toSet())
+        assertEquals(setOf(MachineResource.GRADLE_DAEMONS, MachineResource.DESKTOP_TURN, MachineResource.BUILD_SLOTS), machine.overviewResources.toSet())
     }
 
     @Test
@@ -266,8 +270,9 @@ class MachineResourcesTest {
         val machine = machine(useCases(Calls()), listOf(machineProject("main-repo", listOf(mainWorktree))))
 
         assertTrue(machine.visibleResources.isEmpty())
-        assertEquals(listOf(MachineResource.DESKTOP_TURN), machine.overviewResources)
+        assertEquals(listOf(MachineResource.DESKTOP_TURN, MachineResource.BUILD_SLOTS), machine.overviewResources)
         assertEquals(MachineSummary(0), machine.overviewSummaries[MachineResource.DESKTOP_TURN])
+        assertNull(machine.overviewSummaries[MachineResource.BUILD_SLOTS])
     }
 
     @Test
@@ -1286,6 +1291,61 @@ class MachineResourcesTest {
         machine.desktopTurn.refresh()
 
         assertEquals("1 waiting", machine.summaries[MachineResource.DESKTOP_TURN]?.text(MachineResource.DESKTOP_TURN, EnglishStrings))
+    }
+
+    private fun build(id: String, worktree: String) =
+        BuildSlot(id, "/home/dev/projects/api/.git/worktrees/$worktree", "/home/dev/projects/$worktree", "./gradlew test", 0, ProcessIdentity(1, 1))
+
+    private fun waiter(worktree: String) =
+        WaitTicket("w-$worktree", "/home/dev/projects/api/.git/worktrees/$worktree", "/home/dev/projects/$worktree", ProcessIdentity(2, 1), 0)
+
+    @Test
+    fun `the builds entry shows only while a build runs or waits`() = machineTest {
+        var turn = BuildTurnState(limit = 2, running = emptyList(), waiting = emptyList())
+        val machine = machine(useCases(Calls(), buildTurn = { turn }), listOf(machineProject("api", listOf(apiWorktree), MachineResource.GRADLE_DAEMONS)))
+
+        machine.refreshSummaries()
+        assertFalse(MachineResource.BUILD_SLOTS in machine.visibleResources)
+        assertEquals("0 of 2 running", machine.overviewSummaries[MachineResource.BUILD_SLOTS]?.text(MachineResource.BUILD_SLOTS, EnglishStrings))
+
+        turn = BuildTurnState(limit = 2, running = listOf(build("a", "TASK-1"), build("b", "TASK-2")), waiting = listOf(waiter("TASK-3")))
+        machine.refreshSummaries()
+
+        assertTrue(MachineResource.BUILD_SLOTS in machine.visibleResources)
+        assertEquals("2 of 2 running · 1 waiting", machine.summaries[MachineResource.BUILD_SLOTS]?.text(MachineResource.BUILD_SLOTS, EnglishStrings))
+
+        turn = BuildTurnState(limit = null, running = listOf(build("a", "TASK-1")), waiting = emptyList())
+        machine.buildTurn.refresh()
+
+        assertEquals("1 running", machine.summaries[MachineResource.BUILD_SLOTS]?.text(MachineResource.BUILD_SLOTS, EnglishStrings))
+    }
+
+    @Test
+    fun `a build turn that can't be read is reported as a failure`() = machineTest {
+        val machine = machine(useCases(Calls(), buildTurn = { throw IllegalStateException("unreadable") }), listOf(machineProject("api", listOf(apiWorktree))))
+
+        machine.refreshSummaries()
+
+        assertEquals("unreadable", machine.summaryFailures[MachineResource.BUILD_SLOTS]?.message)
+        assertNull(machine.overviewSummaries[MachineResource.BUILD_SLOTS])
+    }
+
+    @Test
+    fun `the builds entry stays visible while its view is shown and refreshes with it`() = machineTest {
+        var turn = BuildTurnState(limit = 1, running = emptyList(), waiting = emptyList())
+        val machine = machine(useCases(Calls(), buildTurn = { turn }), listOf(machineProject("api", listOf(apiWorktree))))
+
+        machine.show(MachineResource.BUILD_SLOTS)
+        runCurrent()
+        assertEquals(listOf(MachineResource.BUILD_SLOTS), machine.visibleResources)
+        assertEquals("0 of 1 running", machine.summaries[MachineResource.BUILD_SLOTS]?.text(MachineResource.BUILD_SLOTS, EnglishStrings))
+
+        turn = BuildTurnState(limit = 1, running = listOf(build("a", "TASK-1")), waiting = emptyList())
+        advanceTimeBy(5.seconds)
+        runCurrent()
+
+        assertEquals(1, machine.buildTurn.state?.running?.size)
+        machine.show(null)
     }
 
     @Test
