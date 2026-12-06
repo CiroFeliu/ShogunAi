@@ -359,6 +359,12 @@ internal object CliHelp {
                               asks first unless --yes; --check only lists them (exit code 1 when any is
                               left); --json asks nothing and changes nothing without --yes
 """.trimIndent(),
+        "uninstall" to """
+  uninstall [--yes] [--json]  Remove what Taxilane added to this machine: its user-level Claude Code hooks,
+                              the guide blocks in Codex's and Gemini's instructions, the Gradle init script,
+                              the launcher the app created and ~/.taxilane; asks first unless --yes (-y);
+                              --json only lists them unless --yes; refuses while the app is open
+""".trimIndent(),
         "help" to """
   help                        Show this help
 """.trimIndent(),

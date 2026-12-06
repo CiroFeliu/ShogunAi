@@ -160,6 +160,9 @@ import dev.taxilane.domain.model.RefreshCadence
 import dev.taxilane.infrastructure.AwtClipboardWriter
 import dev.taxilane.infrastructure.FileKmpTestWiring
 import dev.taxilane.domain.usecase.HerdrPluginHealth
+import dev.taxilane.domain.usecase.MachineUninstall
+import dev.taxilane.domain.usecase.MachineUninstallPaths
+import dev.taxilane.domain.model.GuideAgentPaths
 import dev.taxilane.ui.shell.HerdrPluginSettings
 import dev.taxilane.infrastructure.JsonLanguagePreferenceRepository
 import dev.taxilane.infrastructure.JsonSettingsFile
@@ -409,6 +412,19 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val claudeSessions = ports.claudeSessions
     private val herdrLauncher = HerdrAgentLauncher(herdrClient, registry = claudeSessions)
     val herdrPlugin = HerdrPluginSettings(HerdrPluginHealth(herdrClient))
+    val machineUninstall = MachineUninstall(
+        fileManager,
+        kmpTestWiring,
+        commandLineTool,
+        MachineUninstallPaths(
+            ClaudeCodeHooks.userSettingsPath(hostEnvironment.variable("CLAUDE_CONFIG_DIR"), hostEnvironment.home),
+            GuideAgentPaths.codex(hostEnvironment.variable(GuideAgentPaths.CODEX_HOME), hostEnvironment.home),
+            GuideAgentPaths.gemini(hostEnvironment.home),
+            files.folder.toString(),
+        ),
+        HerdrPluginHealth(herdrClient),
+        installChannel::invoke,
+    )
     private val processEnvironment = SystemProcessEnvironmentReader(shellCommandExecutor)
 
     private fun orcaSessionNaming() = ClaudeSessionNaming(claudeSessions, processEnvironment = processEnvironment)
