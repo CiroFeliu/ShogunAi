@@ -6,15 +6,15 @@
 
 ```mermaid
 graph LR
-    A["/opsx:explore (optional)"] --> B["/opsx:propose"]
-    B --> C["/opsx:apply"]
-    C --> D["/opsx:archive"]
+    A["/openspec-explore (optional)"] --> B["/openspec-propose"]
+    B --> C["/openspec-apply-change"]
+    C --> D["/openspec-archive-change"]
 ```
 
-1. **Explore** (optional, `/opsx:explore`) — think out loud, compare options, sketch diagrams. No code is written and nothing is committed; it can only be captured in artifacts if the user asks for it.
-2. **Propose** (`/opsx:propose "<description>"`) — creates `openspec/changes/<name>/` with `proposal.md` (what and why), `design.md` (how), and `tasks.md` (implementation steps).
-3. **Apply** (`/opsx:apply <name>`) — implements `tasks.md`'s tasks one at a time, marking them `[x]` as they're completed. If a design issue comes up mid-implementation, work pauses and the artifact is updated instead of improvising.
-4. **Archive** (`/opsx:archive <name>`) — moves the whole change to `openspec/changes/archive/YYYY-MM-DD-<name>/` and syncs the spec deltas with `openspec/specs/<capability>/spec.md`. In this project a change is archived **as soon as its implementation is tested and validated, before opening its pull request**, in the same branch: the archive, the synced specs and the roadmap update are reviewed and merged together with the code, instead of in a follow-up pull request. If review asks for changes, they're applied on top of the archived change.
+1. **Explore** (optional, `/openspec-explore`) — think out loud, compare options, sketch diagrams. No code is written and nothing is committed; it can only be captured in artifacts if the user asks for it.
+2. **Propose** (`/openspec-propose "<description>"`) — creates `openspec/changes/<name>/` with `proposal.md` (what and why), `design.md` (how), and `tasks.md` (implementation steps).
+3. **Apply** (`/openspec-apply-change <name>`) — implements `tasks.md`'s tasks one at a time, marking them `[x]` as they're completed. If a design issue comes up mid-implementation, work pauses and the artifact is updated instead of improvising.
+4. **Archive** (`/openspec-archive-change <name>`) — moves the whole change to `openspec/changes/archive/YYYY-MM-DD-<name>/` and syncs the spec deltas with `openspec/specs/<capability>/spec.md`. In this project a change is archived **as soon as its implementation is tested and validated, before opening its pull request**, in the same branch: the archive, the synced specs and the roadmap update are reviewed and merged together with the code, instead of in a follow-up pull request. If review asks for changes, they're applied on top of the archived change.
    The roadmap update only removes the bullet or section the change completes and adds its follow-ups as new lines; the roadmap keeps one sentence per line and unnumbered sections, so pull requests that update different items don't conflict.
 
 ## On-disk structure

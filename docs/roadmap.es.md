@@ -1,7 +1,7 @@
 # Roadmap
 
 Ideas aceptadas para el futuro de Taxilane, por orden de prioridad.
-Esta página marca una dirección, no un compromiso de fechas: cada punto se convierte en un cambio de OpenSpec (`/opsx:propose`) cuando se aborda, y su diseño se decide allí.
+Esta página marca una dirección, no un compromiso de fechas: cada punto se convierte en un cambio de OpenSpec (`/openspec-propose`) cuando se aborda, y su diseño se decide allí.
 Cuando un cambio se archiva, su punto se elimina de esta página.
 
 ## Dirección
