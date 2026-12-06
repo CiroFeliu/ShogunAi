@@ -19,6 +19,7 @@ data class MachineStatusItem(
 
 val MachineStatusOrder: List<MachineResource> = listOf(
     MachineResource.DESKTOP_TURN,
+    MachineResource.BUILD_SLOTS,
     MachineResource.PHYSICAL_DEVICES,
     MachineResource.GRADLE_DAEMONS,
     MachineResource.ANDROID_EMULATORS,
@@ -77,6 +78,7 @@ private fun MachineResource.statusName(strings: Strings): String = when (this) {
     MachineResource.COMPOSE_PROJECTS -> strings.machineStatusCompose
     MachineResource.DESKTOP_TURN -> strings.machineStatusDesktop
     MachineResource.PHYSICAL_DEVICES -> strings.machineStatusDevices
+    MachineResource.BUILD_SLOTS -> strings.machineStatusBuilds
 }
 
 private fun MachineSummary.figure(resource: MachineResource, strings: Strings): String? = when (resource) {
@@ -88,10 +90,11 @@ private fun MachineSummary.figure(resource: MachineResource, strings: Strings): 
     MachineResource.MAVEN_DAEMONS, MachineResource.COMPOSE_PROJECTS -> count.toString()
     MachineResource.DESKTOP_TURN -> strings.desktopTurnSummary(holder, count)
     MachineResource.PHYSICAL_DEVICES -> count.toString()
+    MachineResource.BUILD_SLOTS -> strings.poolSummary(poolInUse ?: 0, poolLimit)
 }
 
 private fun MachineSummary.warning(resource: MachineResource, strings: Strings): String? = when {
-    poolKindOf(resource) != null && poolInUse != null && poolLimit != null && poolInUse > poolLimit && !poolHeldByBuilds -> strings.overLimit
+    (poolKindOf(resource) != null || resource == MachineResource.BUILD_SLOTS) && poolInUse != null && poolLimit != null && poolInUse > poolLimit && !poolHeldByBuilds -> strings.overLimit
     resource == MachineResource.XCODE_DERIVED_DATA && !calculating && bytes != null && quotaBytes != null && bytes > quotaBytes -> strings.overQuota
     else -> null
 }

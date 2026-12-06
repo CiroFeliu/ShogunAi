@@ -38,7 +38,7 @@ The desktop app SHALL show the build turn as a "Builds" Machine resource on ever
 
 #### Scenario: Builds running and waiting
 - **WHEN** the machine has 2 build slots, two builds run and one waits
-- **THEN** the status bar shows "Builds" with `2/2` and 1 waiting
+- **THEN** the status bar shows "Builds" with 2 of 2 and 1 waiting
 
 #### Scenario: No build running
 - **WHEN** no build runs and none waits
@@ -47,6 +47,14 @@ The desktop app SHALL show the build turn as a "Builds" Machine resource on ever
 #### Scenario: No limit
 - **WHEN** the profile is One per worktree and three builds run
 - **THEN** the "Builds" figure is `3`
+
+#### Scenario: More builds than a lowered limit
+- **WHEN** two builds run and the profile changes from Balanced to Light
+- **THEN** the "Builds" item shows 2 of 1 in the warning color
+
+#### Scenario: Build turn can't be read
+- **WHEN** the build turn can't be read
+- **THEN** the "Builds" item shows the error color with the reason, and its view shows the error instead of a number of slots
 
 ### Requirement: Builds view
 The Builds view SHALL explain what build slots are and say how many the capacity profile gives or that there is no limit, list each running build with project, worktree, command and since when, then the waiters in order with since when each waits. It SHALL show changes made from the command line without the user refreshing it.

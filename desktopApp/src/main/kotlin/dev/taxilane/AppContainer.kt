@@ -14,10 +14,6 @@ import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.hostEnginePorts
 import dev.taxilane.domain.usecase.OrcaAgentRunner
 import dev.taxilane.domain.model.MainBranch
-import dev.taxilane.domain.model.DerivedDataQuota
-import dev.taxilane.domain.model.DerivedDataQuotaMode
-import dev.taxilane.domain.model.MeasuredSize
-import dev.taxilane.domain.model.PackageCacheSizes
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.KnownMultirepos
 import dev.taxilane.domain.model.Multirepo
@@ -38,15 +34,10 @@ import java.io.File
 import dev.taxilane.BuildInfo
 import dev.taxilane.domain.executor.ClipboardWriter
 import dev.taxilane.domain.io.ResourceLimitsRepository
-import dev.taxilane.domain.model.PoolUsage
 import dev.taxilane.domain.model.ResourceKind
-import dev.taxilane.domain.model.ResourceSettings
 import dev.taxilane.domain.usecase.DeviceStart
-import dev.taxilane.domain.usecase.GradleTrim
 import dev.taxilane.domain.usecase.AgentSearch
 import dev.taxilane.domain.usecase.keepsWorktreeInUse
-import dev.taxilane.domain.model.DerivedDataTrim
-import dev.taxilane.domain.model.SwiftBuildDeletion
 import dev.taxilane.ui.machine.MachineProject
 import dev.taxilane.infrastructure.PmsetPowerSource
 import dev.taxilane.ui.isMacOs
@@ -103,12 +94,6 @@ import dev.taxilane.domain.model.WorktreeAgents
 import dev.taxilane.ui.shell.AgentChoices
 import dev.taxilane.ui.shell.AndroidCliPreferences
 import dev.taxilane.ui.shell.ToolsPreferences
-import dev.taxilane.domain.model.DaemonProcess
-import dev.taxilane.domain.model.DaemonStopReport
-import dev.taxilane.domain.model.DerivedDataDeletion
-import dev.taxilane.domain.model.DerivedDataFolder
-import dev.taxilane.domain.model.DerivedDataListing
-import dev.taxilane.domain.model.EmulatorState
 import dev.taxilane.domain.model.HeadlessAppProcess
 import dev.taxilane.domain.model.HeadlessAppStop
 import dev.taxilane.domain.model.HerdrOpening
@@ -125,12 +110,6 @@ import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.WorktreeSimulator
 import dev.taxilane.domain.usecase.CleanUpWorktreesUseCase
 import dev.taxilane.domain.usecase.ListLocalFileCandidatesUseCase
-import dev.taxilane.domain.model.ComposeDownReport
-import dev.taxilane.domain.model.MavenDaemonProcess
-import dev.taxilane.domain.model.MavenDaemonStopReport
-import dev.taxilane.domain.model.WorktreeComposeProject
-import dev.taxilane.domain.model.ComposeLeftoversReport
-import dev.taxilane.domain.model.ComposeResource
 import dev.taxilane.domain.model.WorktreeComposeState
 import dev.taxilane.domain.usecase.COMPOSE_PROJECT_NAME
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
@@ -190,7 +169,6 @@ import dev.taxilane.infrastructure.RotatingFileDiagnosticsLog
 import dev.taxilane.infrastructure.TaxilaneFiles
 import dev.taxilane.infrastructure.SystemHostEnvironment
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
 import dev.taxilane.infrastructure.desktopAgentNotifications
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -527,6 +505,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         measureDerivedData = { folders, remeasure -> engine.measureDerivedData(folders, remeasure) },
         measureCompilationCache = { runCatching { derivedDataSource.compilationCacheBytes() } },
         measurePackageCaches = { runCatching { packageCacheSource.sizes() } },
+        readBuildTurn = { engine.readBuildTurn() },
         deleteOrphanedDerivedData = { engine.deleteOrphanedDerivedData() },
         readEmulatorStates = { config, worktrees -> readEmulatorStates(config, worktrees) },
         readRunningEmulators = { config ->
@@ -910,42 +889,6 @@ class ReleaseResourcesUseCases(
         )
     }
 }
-
-class MachineUseCases(
-    val listDaemons: suspend (worktreePaths: List<String>) -> Result<List<DaemonProcess>>,
-    val stopDaemons: suspend (List<Long>?) -> Result<DaemonStopReport>,
-    val listDerivedData: suspend (List<MachineProject>) -> Result<DerivedDataListing>,
-    val measureDerivedData: (List<DerivedDataFolder>, Boolean) -> Flow<MeasuredSize>,
-    val measureCompilationCache: suspend () -> Result<Long?>,
-    val deleteOrphanedDerivedData: suspend () -> Result<DerivedDataDeletion>,
-    val readEmulatorStates: suspend (ProjectConfig, List<Worktree>) -> Result<Map<String, WorktreeEmulator>>,
-    val readRunningEmulators: suspend (ProjectConfig) -> Result<Map<String, EmulatorState>>,
-    val startEmulator: suspend (ProjectConfig, String) -> Result<DeviceStart<WorktreeEmulator>>,
-    val readPool: suspend (ResourceKind, ProjectConfig, List<Worktree>?, List<DaemonProcess>?) -> Result<PoolUsage>,
-    val trimGradleDaemons: suspend (List<Worktree>?) -> Result<GradleTrim>,
-    val resourceSettings: () -> ResourceSettings,
-    val stopEmulator: suspend (ProjectConfig, String) -> Result<WorktreeEmulator?>,
-    val stopEmulatorSerials: suspend (ProjectConfig, List<String>) -> Result<List<WorktreeEmulator>>,
-    val readSimulatorStates: suspend (ProjectConfig, List<Worktree>) -> Result<Map<String, WorktreeSimulator>>,
-    val startSimulator: suspend (ProjectConfig, String) -> Result<DeviceStart<WorktreeSimulator>>,
-    val stopSimulator: suspend (ProjectConfig, String) -> Result<WorktreeSimulator?>,
-    val readSimulatorOrphans: suspend (ProjectConfig) -> Result<List<SimulatorDevice>>,
-    val deleteSimulators: suspend (List<String>) -> Result<List<String>>,
-    val deleteUnusedSwiftBuilds: suspend (List<MachineProject>) -> Result<SwiftBuildDeletion> = { Result.success(SwiftBuildDeletion()) },
-    val trimDerivedData: suspend (Long, List<MachineProject>, DerivedDataListing) -> Result<DerivedDataTrim> =
-        { quotaBytes, _, _ -> Result.success(DerivedDataTrim(quotaBytes, 0L, 0L)) },
-    val resolveDerivedDataQuota: suspend (ResourceSettings, Long) -> DerivedDataQuota =
-        { settings, _ -> DerivedDataQuota(settings.quotaMode, settings.fixedDerivedDataQuotaBytes.takeIf { settings.quotaMode == DerivedDataQuotaMode.FIXED }) },
-    val listMavenDaemons: suspend () -> Result<List<MavenDaemonProcess>> = { Result.success(emptyList()) },
-    val stopMavenDaemons: suspend (List<Long>?) -> Result<MavenDaemonStopReport> = { Result.success(MavenDaemonStopReport()) },
-    val listComposeProjects: suspend (ProjectConfig, List<Worktree>, String?) -> Result<List<WorktreeComposeProject>> =
-        { _, _, _ -> Result.success(emptyList()) },
-    val takeDownComposeProjects: suspend (List<String>) -> ComposeDownReport = { ComposeDownReport() },
-    val listComposeLeftovers: suspend (ProjectConfig, List<Worktree>) -> Result<List<ComposeResource>> = { _, _ -> Result.success(emptyList()) },
-    val removeComposeLeftovers: suspend (ProjectConfig, List<ComposeResource>, Boolean) -> ComposeLeftoversReport =
-        { _, _, _ -> ComposeLeftoversReport() },
-    val measurePackageCaches: suspend () -> Result<PackageCacheSizes> = { Result.success(PackageCacheSizes()) },
-)
 
 data class SimulatorUseCases(
     val declared: suspend () -> Boolean,

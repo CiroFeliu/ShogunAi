@@ -5,7 +5,7 @@ The Machine overview SHALL list the desktop turn, the build slots and every Mach
 
 #### Scenario: Gradle declared
 - **WHEN** one saved project declares the Gradle provider, nobody holds the desktop turn and no build runs
-- **THEN** the overview lists Desktop, saying it's free, then Builds with `0/1` on a 1-slot machine, followed by Gradle daemons with its figure
+- **THEN** the overview lists Desktop, saying it's free, then Builds with 0 of 1 on a 1-slot machine, followed by Gradle daemons with its figure
 
 #### Scenario: Open a resource from the overview
 - **WHEN** the user activates the Gradle daemons row of the overview

@@ -231,7 +231,8 @@ What's left:
 The build turn bounds how many heavy builds run at once from the command line and Claude's hooks.
 Left out:
 
-- Showing the running builds and the build queue in the control tower, with a build slots field for the Custom profile in Preferences (Custom uses the Automatic number until then), and moving the build turn's errors under the ones the app describes.
+- Moving the build turn's errors under the ones the app describes.
+- Showing a worktree's running build or its place in the build queue in its row and its detail.
 - Weighing builds by size, so a single-module compile doesn't take the same slot as a full test run, and learning more light invocations than `--version`, `--stop`, `help` and `tasks`.
 - Builds started by scripts or by agents without Claude Code's hooks, which only the guide reaches today.
 

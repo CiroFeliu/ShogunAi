@@ -49,8 +49,8 @@ Alternative: keep the Automatic number for those profiles. Rejected: it needs a 
 
 ### Making room in the capped files
 
-- `MachineResources.kt`: `poolKindOf`, `machineResourceOf` and the `MachineLoad` helpers at its bottom move to a new `MachineResourceKinds.kt`, which leaves room for the build slots wiring without raising the cap.
-- `AppContainer.kt`: `MachineUseCases` (with `SimulatorUseCases` if needed) moves to its own `MachineUseCases.kt` in the same package, so imports elsewhere don't change.
+- `MachineResources.kt`: the `MachineResource` enum, `MachineSummary`, the pool notices, `MachineLoad` and `poolKindOf` move to a new `MachineResourceModels.kt`, which leaves room for the build slots wiring without raising the cap.
+- `AppContainer.kt`: `MachineUseCases` moves to its own `MachineUseCases.kt` in the same package, so imports elsewhere don't change.
 
 ## Risks / Trade-offs
 

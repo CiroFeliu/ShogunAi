@@ -59,7 +59,12 @@ class MachineOverviewViewUiTest {
 
     @Test
     fun `without providers it explains how to get resources`() = runComposeUiTest {
-        val items = machineStatusItems(listOf(MachineResource.DESKTOP_TURN), mapOf(MachineResource.DESKTOP_TURN to MachineSummary(0)), emptyMap(), EnglishStrings)
+        val items = machineStatusItems(
+            listOf(MachineResource.DESKTOP_TURN, MachineResource.BUILD_SLOTS),
+            mapOf(MachineResource.DESKTOP_TURN to MachineSummary(0), MachineResource.BUILD_SLOTS to MachineSummary(0, poolInUse = 0, poolLimit = 1)),
+            emptyMap(),
+            EnglishStrings,
+        )
         setContent {
             MaterialTheme {
                 MachineOverviewView(items, providersDeclared = false, onOpen = {})
@@ -67,6 +72,8 @@ class MachineOverviewViewUiTest {
         }
 
         onNodeWithTag("machine-overview-DESKTOP_TURN").assertIsDisplayed()
+        onNodeWithTag("machine-overview-BUILD_SLOTS").assertIsDisplayed()
+        onNodeWithText("0 of 1 running").assertIsDisplayed()
         onNodeWithTag("machine-overview-no-providers").assertIsDisplayed()
         onNodeWithText(EnglishStrings.machineOverviewNoProviders).assertIsDisplayed()
     }

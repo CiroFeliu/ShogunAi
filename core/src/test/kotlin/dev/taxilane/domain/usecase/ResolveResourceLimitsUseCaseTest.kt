@@ -26,7 +26,7 @@ class ResolveResourceLimitsUseCaseTest {
 
     @Test
     fun `32 GB with 12 cores gives three devices and four daemons`() {
-        assertEquals(ResourceLimits(3, 3, 4), automatic(32, 12))
+        assertEquals(ResourceLimits(3, 3, 4, 2), automatic(32, 12))
     }
 
     @Test
@@ -36,7 +36,7 @@ class ResolveResourceLimitsUseCaseTest {
 
     @Test
     fun `64 GB is clamped to four devices and eight daemons`() {
-        assertEquals(ResourceLimits(4, 4, 8), automatic(64, 32))
+        assertEquals(ResourceLimits(4, 4, 8, 4), automatic(64, 32))
     }
 
     @Test
@@ -53,8 +53,8 @@ class ResolveResourceLimitsUseCaseTest {
     fun `fixed profiles give their limits`() {
         val useCase = ResolveResourceLimitsUseCase(FakeResourceLimitsRepository(), FakeMachineCapacity())
         assertEquals(ResourceLimits(1, 1, 2), useCase.limitsFor(CapacityProfile.LIGHT))
-        assertEquals(ResourceLimits(2, 2, 4), useCase.limitsFor(CapacityProfile.BALANCED))
-        assertEquals(ResourceLimits(null, null, null), useCase.limitsFor(CapacityProfile.PER_WORKTREE))
+        assertEquals(ResourceLimits(2, 2, 4, 2), useCase.limitsFor(CapacityProfile.BALANCED))
+        assertEquals(ResourceLimits(null, null, null, null), useCase.limitsFor(CapacityProfile.PER_WORKTREE))
     }
 
     @Test

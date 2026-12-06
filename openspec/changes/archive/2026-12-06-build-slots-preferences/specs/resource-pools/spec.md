@@ -29,7 +29,7 @@ Preferences > Resources SHALL describe every profile other than Custom with the 
 - **THEN** Balanced's description includes 2 builds at once and One per worktree's says builds have no limit
 
 ### Requirement: Edit builds at once in Preferences
-When the Custom profile is chosen, Preferences > Resources SHALL show a "Builds at once" field with a "No limit" checkbox next to the emulator, simulator and Gradle daemon limits, save a valid change immediately, reject anything but a positive whole number without saving it, and restore the last number when "No limit" is unchecked (2 when none was stored). A new Custom profile SHALL start with 1 build at once.
+When the Custom profile is chosen, Preferences > Resources SHALL show a "Builds at once" field with a "No limit" checkbox next to the emulator, simulator and Gradle daemon limits, save a valid change immediately, reject anything but a positive whole number without saving it, and store the Custom number again when "No limit" is unchecked (2 when none is stored). A new Custom profile SHALL start with 1 build at once.
 
 #### Scenario: Allow two builds
 - **WHEN** the user chooses Custom and enters 2 in "Builds at once"

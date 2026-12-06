@@ -1,6 +1,7 @@
 package dev.taxilane.ui.machine
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DesktopMac
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Dns
@@ -58,14 +59,14 @@ class MachineLabelsTest {
         assertEquals(
             listOf(
                 strings.gradleDaemonsTitle, strings.androidEmulatorsTitle, strings.iosSimulatorsTitle, strings.xcodeDerivedDataTitle,
-                strings.mavenDaemonsTitle, strings.composeProjectsTitle, strings.desktopTurnTitle, strings.physicalDevicesTitle,
+                strings.mavenDaemonsTitle, strings.composeProjectsTitle, strings.desktopTurnTitle, strings.physicalDevicesTitle, strings.buildSlotsTitle,
             ),
             MachineResource.entries.map { it.title(strings) },
         )
         assertEquals(
             listOf(
                 Icons.Default.Memory, Icons.Default.PhoneAndroid, Icons.Default.PhoneIphone, Icons.Default.Storage,
-                Icons.Default.Memory, Icons.Default.Dns, Icons.Default.DesktopMac, Icons.Default.Devices,
+                Icons.Default.Memory, Icons.Default.Dns, Icons.Default.DesktopMac, Icons.Default.Devices, Icons.Default.Build,
             ),
             MachineResource.entries.map { it.icon },
         )

@@ -107,6 +107,37 @@ class ResourcesSectionUiTest {
         assertEquals(null, repository.settings.custom.emulators)
     }
 
+    @Test
+    fun `every profile names its builds at once`() = runComposeUiTest {
+        show(preferences())
+
+        onNodeWithText("2 emulators · 2 iOS simulators · 4 Gradle daemons · 2 builds at once").assertIsDisplayed()
+        onNodeWithText("builds: no limit", substring = true).assertIsDisplayed()
+        onAllNodesWithText("1 build at once", substring = true)[0].assertIsDisplayed()
+    }
+
+    @Test
+    fun `typing builds at once in Custom saves them`() = runComposeUiTest {
+        repository.settings = repository.settings.copy(profile = CapacityProfile.CUSTOM, custom = ResourceLimits(2, 2, 6))
+        show(preferences())
+
+        onNodeWithText("Builds at once").assertIsDisplayed()
+        onAllNodes(hasSetTextAction())[3].performTextClearance()
+        onAllNodes(hasSetTextAction())[3].performTextInput("2")
+
+        assertEquals(ResourceLimits(2, 2, 6, 2), repository.settings.custom)
+    }
+
+    @Test
+    fun `no limit for builds stores a null build limit`() = runComposeUiTest {
+        repository.settings = repository.settings.copy(profile = CapacityProfile.CUSTOM, custom = ResourceLimits(2, 2, 2))
+        show(preferences())
+
+        onAllNodesWithText("No limit")[3].performClick()
+
+        assertEquals(null, repository.settings.custom.buildSlots)
+    }
+
     private val automaticQuotaHint = "A quarter of the free disk space plus what DerivedData takes, between 20 and 200 GB"
 
     @Test
