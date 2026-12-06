@@ -334,6 +334,28 @@ class OpenWorktreeInOrcaUseCaseTest {
     }
 
     @Test
+    fun `a new session starts another named terminal even with a live agent and keeps the live one`() = runTest {
+        val orca = FakeOrcaClient(
+            repos = listOf(known),
+            visibleWorktrees = visible,
+            terminals = mapOf(task.path to listOf(OrcaTerminal("term_agent", task.path))),
+            agents = mapOf("term_agent" to "claude"),
+        )
+        val registry = FakeClaudeSessionRegistry(listOf(ClaudeSession(42, task.path, "main-repo-task-8")), started = orca::startedClaudeSessions)
+
+        val opening = useCase(orca, provisioning("PORT" to "\${port}"), registry = registry)(task, newSession = true).getOrThrow()
+
+        assertEquals(OrcaOutcome.STARTED_AGENT, opening.outcome)
+        assertEquals("main-repo-task-8-2", opening.sessionName)
+        assertEquals(
+            FakeOrcaClient.Created(task.path, "main-repo-task-8-2", "env 'PORT=20000' claude -n main-repo-task-8-2", focus = true),
+            orca.created.single(),
+        )
+        assertTrue(orca.switched.isEmpty())
+        assertTrue(orca.closedWorktrees.isEmpty())
+    }
+
+    @Test
     fun `an agent that finished its turn still counts as live`() = runTest {
         val orca = FakeOrcaClient(
             repos = listOf(known),
@@ -520,6 +542,50 @@ class OpenWorktreeInOrcaUseCaseTest {
 
         assertEquals("term_b", expected.getOrThrow().terminalHandle)
         assertEquals(OrcaOpening(OrcaOutcome.FOCUSED, "term_c", "claude", "newer"), newest.getOrThrow())
+    }
+
+    private fun reporting(vararg agents: Pair<String, String>) = FakeOrcaClient(
+        repos = listOf(known),
+        visibleWorktrees = visible,
+        terminals = mapOf(task.path to agents.map { OrcaTerminal(it.first, task.path) }),
+        agents = agents.toMap(),
+    )
+
+    @Test
+    fun `with several reported agents the terminal of the preferred session is focused`() = runTest {
+        val orca = reporting("term_a" to "claude", "term_b" to "claude")
+        val registry = FakeClaudeSessionRegistry(listOf(ClaudeSession(42, task.path, "main-repo-task-8-2")))
+
+        val opening = useCase(orca, registry = registry, environment = handles(42L to "term_b"))(task).getOrThrow()
+
+        assertEquals(OrcaOpening(OrcaOutcome.FOCUSED, "term_b", "claude", "main-repo-task-8-2"), opening)
+        assertEquals(listOf("term_b"), orca.switched)
+    }
+
+    @Test
+    fun `a session in a Claude terminal after another agent's is focused there`() = runTest {
+        val orca = reporting("term_a" to "codex", "term_b" to "claude")
+        val registry = FakeClaudeSessionRegistry(listOf(ClaudeSession(42, task.path, "main-repo-task-8")))
+
+        val opening = useCase(orca, registry = registry, environment = handles(42L to "term_b"))(task).getOrThrow()
+
+        assertEquals(OrcaOpening(OrcaOutcome.FOCUSED, "term_b", "claude", "main-repo-task-8"), opening)
+    }
+
+    @Test
+    fun `without a session tied to a reported terminal a name is reported only when it can't be another's`() = runTest {
+        val one = listOf(ClaudeSession(42, task.path, "main-repo-task-8"))
+        val two = one + ClaudeSession(43, task.path, "main-repo-task-8-2")
+        val unknown = handles()
+
+        suspend fun focus(orca: FakeOrcaClient, sessions: List<ClaudeSession>, environment: FakeProcessEnvironmentReader = unknown) =
+            useCase(orca, registry = FakeClaudeSessionRegistry(sessions), environment = environment)(task).getOrThrow()
+
+        assertEquals(OrcaOpening(OrcaOutcome.FOCUSED, "term_a", "claude", "main-repo-task-8"), focus(reporting("term_a" to "claude"), one))
+        assertEquals(OrcaOpening(OrcaOutcome.FOCUSED, "term_a", "claude"), focus(reporting("term_a" to "claude"), one, handles(42L to "term_other")))
+        assertEquals(OrcaOpening(OrcaOutcome.FOCUSED, "term_a", "claude"), focus(reporting("term_a" to "claude"), two))
+        assertEquals(OrcaOpening(OrcaOutcome.FOCUSED, "term_a", "claude"), focus(reporting("term_a" to "claude", "term_b" to "claude"), one))
+        assertEquals(OrcaOpening(OrcaOutcome.FOCUSED, "term_a", "codex"), focus(reporting("term_a" to "codex", "term_b" to "claude"), one))
     }
 
     @Test

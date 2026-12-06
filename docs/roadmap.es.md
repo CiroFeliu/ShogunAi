@@ -1,7 +1,7 @@
 # Roadmap
 
 Ideas aceptadas para el futuro de Taxilane, por orden de prioridad.
-Esta página marca una dirección, no un compromiso de fechas: cada punto se convierte en un cambio de OpenSpec (`/opsx:propose`) cuando se aborda, y su diseño se decide allí.
+Esta página marca una dirección, no un compromiso de fechas: cada punto se convierte en un cambio de OpenSpec (`/openspec-propose`) cuando se aborda, y su diseño se decide allí.
 Cuando un cambio se archiva, su punto se elimina de esta página.
 
 ## Dirección
@@ -270,6 +270,8 @@ Seguimiento de los pools que un repositorio declara en `.taxilane.json`:
 - Sacar el sistema del dominio: los 13 ficheros del dominio de la lista de excepciones de los tests de arquitectura aún usan `java.io.File`, `java.nio.file` o `System.getProperty` directamente, en vez de un puerto o un parámetro `osName`.
 - Un bloqueo de estado de la máquina que se pueda esperar sin ocupar un hilo, para que cancelar la adquisición de un dispositivo llegue al trabajo hecho con el bloqueo tomado.
 - Dejar pasar las cancelaciones en la herramienta de línea de comandos y en la app de escritorio como ya hace `core`, donde `runCatching` aún convierte una en un fallo corriente.
+- Reservar el nombre de una sesión de Claude mientras `taxilane open` la arranca, para que dos aperturas del mismo checkout a la vez (dos `--new`, por ejemplo) no puedan elegir ambas el mismo nombre `-2`.
+- Comprobar en un Herdr real que `herdr agent focus` trae al frente la pestaña de un panel que está en otra pestaña, ya que las sesiones abiertas con `taxilane open --new` viven en pestañas propias; enfocar antes la pestaña si no lo hace.
 
 ## Más adelante
 

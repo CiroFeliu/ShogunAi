@@ -17,12 +17,20 @@ It's built in two parts:
 - **The `taxilane` command and hooks**, where the work happens. Claude Code, Codex, Cursor, Herdr or a plain script create, provision and clean their worktrees through it.
 - **The desktop app, a control tower**, to see it all. Across every project, it shows which agent is working where, which one is waiting for you, and the state of each worktree, including the ones other tools created.
 
+## Fewer tokens on problems that aren't code
+
+Agents that collide don't only break each other's work: they spend tokens on it.
+When port 8080 is taken, a `.env` file is missing or another agent has overwritten the app on the emulator, the agent reads logs, tries and retries, and its tokens go into a failure that isn't in the code.
+When two worktrees run under the same Docker Compose project, an agent tests another agent's code, "fixes" something that wasn't broken and adds bugs along the way.
+And when a worktree doesn't start ready, every session begins by asking the agent to copy files and set things up.
+With its own environment from the start, the agent spends its tokens on the task.
+
 ## What each agent gets
 
 - **Its own worktree and branch**: a new `feature/` or `fix/` branch, or one that already exists.
 - **The local files it needs to build**, such as Android's `local.properties` or `.env` files, declared in a `.taxilane.json` versioned in the repository or in Claude Code's `.worktreeinclude`.
 - **Its own ports and variables**, declared once in `.taxilane.json` and delivered to the agent's shell by `taxilane env` or the session hook.
-- **Its own devices and bounded build resources**, through providers: an Android emulator, an iOS simulator, capped Gradle daemons and a shared Xcode compilation cache. Repositories that don't need them never see them.
+- **Its own devices and bounded build resources**, through providers: an Android emulator, an iOS simulator, a Docker Compose project, capped Gradle daemons and a shared Xcode compilation cache. Repositories that don't need them never see them.
 - **A clean exit**: merged or missing worktrees are listed and removed with `taxilane clean`.
 
 ## The control tower

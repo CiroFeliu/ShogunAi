@@ -34,11 +34,11 @@ class ClaudeSessionNamingTest {
         )
         val naming = ClaudeSessionNaming(registry, isClaudeProcessAlive = { true })
 
-        assertEquals("older", naming.focusedSessionName(folder, "older"))
-        assertEquals("newer", naming.focusedSessionName(folder, "missing"))
-        assertNull(naming.focusedSessionName("/empty", null))
-        assertEquals("elsewhere", naming.focusedSessionName("/elsewhere", null))
-        assertEquals("first", naming.focusedSessionName("/two", null))
+        assertEquals(listOf("older", "newer", "middle"), naming.preferredSessions(folder, "older").map { it.second })
+        assertEquals(listOf("newer", "middle", "older"), naming.preferredSessions(folder, "missing").map { it.second })
+        assertEquals(emptyList(), naming.preferredSessions("/empty", null))
+        assertEquals(listOf("first", "second"), naming.preferredSessions("/two", null).map { it.second })
+        assertEquals(listOf("elsewhere"), naming.preferredSessions("/elsewhere", null).map { it.second })
     }
 
     @Test

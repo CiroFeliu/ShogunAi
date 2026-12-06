@@ -62,19 +62,21 @@ internal object CliHelp {
                               --json prints one JSON object instead of text
 """.trimIndent(),
         "open" to """
-  open <task id | path | branch> --herdr [--agent <name>] [--json]
+  open <task id | path | branch> --herdr [--agent <name>] [--new] [--json]
                               Open the worktree in Herdr with its environment and the project's agent
                               (--agent picks another of the project's agents by name), or focus its
                               workspace when Herdr already has it open;
+                              --new starts another agent session in a new tab of the open workspace instead;
                               --json prints one JSON object instead of text
   open <task id | branch> --herdr [--json]
                               In a multirepo folder: open every worktree of the group, each under its
                               repository's space with its environment and its project's agent
   open --herdr [--json]       In a multirepo folder: open the multirepo's agent in a workspace of its own
-  open <task id | path | branch> --orca [--agent <name>] [--json]
+  open <task id | path | branch> --orca [--agent <name>] [--new] [--json]
                               Open the worktree in Orca under its repository, in a focused terminal with its
                               environment and the project's agent, or focus the terminal of its live agent;
-                              starts Orca when it isn't running
+                              starts Orca when it isn't running;
+                              --new starts another agent session in a new terminal instead
   open <task id | branch> --orca [--json]
                               In a multirepo folder: open every worktree of the group in Orca, each under
                               its repository with its environment and its project's agent

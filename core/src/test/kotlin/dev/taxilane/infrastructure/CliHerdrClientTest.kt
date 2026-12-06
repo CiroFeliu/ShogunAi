@@ -97,6 +97,28 @@ class CliHerdrClientTest {
     }
 
     @Test
+    fun `a tab is created focused in a workspace with its directory and environment`() = runTest {
+        val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("tab-create.json")) }
+
+        val pane = client(executor).createTab("w5", worktree, listOf("PORT" to "3100", "APP_SUFFIX" to "-a b=c"))
+
+        assertEquals("w5:p3", pane)
+        assertEquals(
+            listOf(
+                "herdr", "tab", "create", "--workspace", "w5", "--cwd", worktree,
+                "--env", "PORT=3100", "--env", "APP_SUFFIX=-a b=c", "--focus",
+            ),
+            executor.executedCommands.single(),
+        )
+    }
+
+    @Test
+    fun `a tab created without a root pane is an unexpected response`() = runTest {
+        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(replying("""{"tab":{"tab_id":"w5:t2"}}""")).createTab("w5", worktree, emptyList()) }
+        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(replying("""{"root_pane":{}}""")).createTab("w5", worktree, emptyList()) }
+    }
+
+    @Test
     fun `close and run pass their arguments as they are`() = runTest {
         val executor = FakeShellCommandExecutor { command ->
             FakeShellCommandExecutor.success(command, if ("close" in command) fixture("pane-close.json") else "")
@@ -175,7 +197,7 @@ class CliHerdrClientTest {
 
         val processes = client(executor).paneProcesses("w2:p1")
 
-        assertEquals(HerdrPaneProcesses(17820, 17820, HerdrShellDirectory.At("/home/dev/projects/worktrees/TASK-9")), processes)
+        assertEquals(HerdrPaneProcesses(17820, 17820, HerdrShellDirectory.At("/home/dev/projects/worktrees/TASK-9"), setOf(17820)), processes)
         assertTrue(processes!!.atPrompt)
         assertEquals(listOf("herdr", "pane", "process-info", "--pane", "w2:p1"), executor.executedCommands.single())
     }
@@ -184,14 +206,17 @@ class CliHerdrClientTest {
     fun `a pane running a program isn't at its prompt`() = runTest {
         val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("pane-process-info-running.json")) }
 
-        assertEquals(false, client(executor).paneProcesses("w2:p1")?.atPrompt)
+        val processes = client(executor).paneProcesses("w2:p1")
+
+        assertEquals(false, processes?.atPrompt)
+        assertEquals(setOf(12517L), processes?.foregroundPids)
     }
 
     @Test
     fun `a shell listed without its directory has lost it`() = runTest {
         val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("pane-process-info-lost-cwd.json")) }
 
-        assertEquals(HerdrPaneProcesses(17820, 17820, HerdrShellDirectory.Lost), client(executor).paneProcesses("w2:p1"))
+        assertEquals(HerdrPaneProcesses(17820, 17820, HerdrShellDirectory.Lost, setOf(17820)), client(executor).paneProcesses("w2:p1"))
     }
 
     @Test
@@ -205,6 +230,8 @@ class CliHerdrClientTest {
 
             assertEquals(HerdrShellDirectory.Unknown, client(executor).paneProcesses("w2:p1")?.shellDirectory, response)
         }
+        val withoutPids = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, """{"result":{"process_info":{"shell_pid":17820,"foreground_process_group_id":17820,"foreground_processes":[{"pid":"17820"},"zsh"]}}}""") }
+        assertEquals(emptySet(), client(withoutPids).paneProcesses("w2:p1")?.foregroundPids)
     }
 
     @Test

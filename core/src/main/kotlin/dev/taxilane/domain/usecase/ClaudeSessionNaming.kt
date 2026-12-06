@@ -52,11 +52,9 @@ class ClaudeSessionNaming(
         }
     }
 
-    fun focusedSessionName(folder: String, expectedName: String?): String? {
-        val sessions = liveSessions().filter { it.name != null && sameDirectory(it.cwd, folder) }
-        val focused = sessions.firstOrNull { it.name == expectedName } ?: sessions.maxByOrNull { it.startedAt ?: Long.MIN_VALUE }
-        return focused?.name
-    }
+    fun preferredSessions(folder: String, expectedName: String?): List<Pair<ClaudeSession, String>> =
+        liveSessionsIn(folder).mapNotNull { session -> session.name?.let { session to it } }
+            .sortedWith(compareByDescending<Pair<ClaudeSession, String>> { it.second == expectedName }.thenByDescending { it.first.startedAt ?: Long.MIN_VALUE })
 
     private fun liveSessions(): List<ClaudeSession> {
         val source = registry ?: return emptyList()

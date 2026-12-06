@@ -1,7 +1,7 @@
 # Roadmap
 
 Ideas accepted for Taxilane's future, in priority order.
-This page is a direction, not a commitment to dates: each item becomes an OpenSpec change (`/opsx:propose`) when it's picked up, and its design is decided there.
+This page is a direction, not a commitment to dates: each item becomes an OpenSpec change (`/openspec-propose`) when it's picked up, and its design is decided there.
 Once a change is archived, its item is removed from this page.
 
 ## Direction
@@ -270,6 +270,8 @@ Follow-ups of the pools a repository declares in `.taxilane.json`:
 - Taking the system out of the domain: the 13 domain files on the architecture tests' exception list still use `java.io.File`, `java.nio.file` or `System.getProperty` directly, instead of a port or an `osName` parameter.
 - A machine-wide state lock that can be awaited without pinning a thread, so cancelling a device acquisition reaches the work done under the lock.
 - Letting cancellations through in the command-line tool and the desktop app as `core` now does, where `runCatching` still turns one into an ordinary failure.
+- Reserving a Claude session's name while `taxilane open` starts it, so two opens of the same checkout at the same moment (two `--new`, for example) can't both pick the same `-2` name.
+- Checking on a real Herdr that `herdr agent focus` brings forward the tab of a pane in another tab, as sessions opened with `taxilane open --new` live in tabs of their own; focusing the tab first if it doesn't.
 
 ## Later
 

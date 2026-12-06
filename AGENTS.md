@@ -56,8 +56,8 @@ Rules:
 
 - `docs/` (mkdocs) is for humans: it explains the *what* and *why* of the system, without single-session jargon. It's bilingual: English is the default (`page.md`) and every page has its Spanish translation (`page.es.md`); update both when you change one.
 - This file (`AGENTS.md`) is for agents only: style and process rules, not project content. If you're going to add an architecture explanation or a decision, it goes in `docs/` or OpenSpec, not here.
-- Non-trivial changes are planned with OpenSpec (`/opsx:propose` → `/opsx:apply` → `/opsx:archive`) before being implemented — see `docs/process/openspec.md`.
-- Archive a change (`/opsx:archive`) right after its implementation is tested and validated, in the same branch and **before** opening the pull request, so the archive, synced specs and roadmap update ship in that pull request. Don't leave archiving for a follow-up pull request after merge.
+- Non-trivial changes are planned with OpenSpec (`/openspec-propose` → `/openspec-apply-change` → `/openspec-archive-change`) before being implemented — see `docs/process/openspec.md`.
+- Archive a change (`/openspec-archive-change`) right after its implementation is tested and validated, in the same branch and **before** opening the pull request, so the archive, synced specs and roadmap update ship in that pull request. Don't leave archiving for a follow-up pull request after merge.
 - When archiving a change, check whether it affects the roadmap (`docs/roadmap.md` and `docs/roadmap.es.md`) and update both in the same branch. Several pull requests update it at once and Git merges by line, so keep each edit to the lines it's about:
   - One sentence per line. Never append a sentence or a clause to an existing line; add a new line instead.
   - Planned sections aren't numbered, and their order is the priority. Never renumber or reorder the others.
@@ -77,6 +77,12 @@ Rules:
 ./gradlew :cli:e2eTest               # run only the CLI's end-to-end tests
 mkdocs serve                         # serve the docs locally
 ```
+
+## Issues
+
+- Issues labelled `hand-written` are reserved for the maintainer to implement by hand.
+- Agents never plan, implement or pick them from the backlog, even when asked for "the next issue".
+- An agent may only review such a change once the maintainer has written it, and only when asked.
 
 ## Git
 

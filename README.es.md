@@ -17,12 +17,20 @@ Tiene dos partes:
 - **El comando `taxilane` y los hooks**, donde ocurre el trabajo. Claude Code, Codex, Cursor, Herdr o un simple script crean, provisionan y limpian sus worktrees a través de él.
 - **La app de escritorio, una torre de control**, para verlo todo. En todos tus proyectos, muestra qué agente trabaja dónde, cuál te está esperando y el estado de cada worktree, incluidos los que crearon otras herramientas.
 
+## Menos tokens en problemas que no son de código
+
+Los agentes que chocan no solo se estropean el trabajo entre ellos: gastan tokens en ello.
+Con el puerto 8080 ocupado, un `.env` que falta o la app del emulador sobrescrita por otro agente, el agente lee logs, prueba y reintenta, y sus tokens se van en un fallo que no está en el código.
+Cuando dos worktrees comparten el mismo proyecto de Docker Compose, un agente prueba el código de otro, "arregla" algo que no estaba roto y de paso mete errores.
+Y si el worktree no arranca listo, cada sesión empieza pidiéndole al agente que copie ficheros y configure cosas.
+Con su propio entorno desde el principio, el agente gasta sus tokens en la tarea.
+
 ## Qué recibe cada agente
 
 - **Su propio worktree y su rama**: una rama `feature/` o `fix/` nueva, o una que ya exista.
 - **Los ficheros locales que necesita para compilar**, como el `local.properties` de Android o los ficheros `.env`, declarados en un `.taxilane.json` versionado en el repositorio o en el `.worktreeinclude` de Claude Code.
 - **Sus propios puertos y variables**, declarados una vez en `.taxilane.json` y entregados a la shell del agente con `taxilane env` o el hook de sesión.
-- **Sus propios dispositivos y recursos de compilación acotados**, mediante providers: un emulador Android, un simulador iOS, daemons de Gradle limitados y una caché de compilación de Xcode compartida. Los repositorios que no los necesitan nunca los ven.
+- **Sus propios dispositivos y recursos de compilación acotados**, mediante providers: un emulador Android, un simulador iOS, un proyecto de Docker Compose, daemons de Gradle limitados y una caché de compilación de Xcode compartida. Los repositorios que no los necesitan nunca los ven.
 - **Una salida limpia**: los worktrees ya mergeados o desaparecidos se listan y se eliminan con `taxilane clean`.
 
 ## La torre de control

@@ -32,12 +32,16 @@ class FakeHerdrClient(
     plugins: List<HerdrPlugin> = emptyList(),
     private val pluginsFailure: Throwable? = null,
     private val pluginStepFailures: Map<HerdrPluginStep, Throwable> = emptyMap(),
+    private val foregroundPids: Map<String, Set<Long>> = emptyMap(),
 ) : HerdrClient {
 
     data class Split(val paneId: String, val cwd: String, val environment: List<Pair<String, String>>)
 
+    data class Tab(val workspaceId: String, val cwd: String, val environment: List<Pair<String, String>>)
+
     val opened = mutableListOf<Triple<String, String, String>>()
     val splits = mutableListOf<Split>()
+    val tabs = mutableListOf<Tab>()
     val closed = mutableListOf<String>()
     val closedWorkspaces = mutableListOf<String>()
     var listings = 0
@@ -87,6 +91,12 @@ class FakeHerdrClient(
     override suspend fun splitPane(paneId: String, cwd: String, environment: List<Pair<String, String>>): String {
         splits += Split(paneId, cwd, environment)
         return (paneId.substringBefore(':') + ":p${splits.size + 1}").also { addPane(it, cwd) }
+    }
+
+    override suspend fun createTab(workspaceId: String, cwd: String, environment: List<Pair<String, String>>): String {
+        tabs += Tab(workspaceId, cwd, environment)
+        val used = (panes + createdPanes).filter { it.workspaceId == workspaceId }.mapNotNull { it.paneId.substringAfter(":p").toIntOrNull() }
+        return "$workspaceId:p${(used.maxOrNull() ?: 0) + 1}".also { addPane(it, cwd) }
     }
 
     override suspend fun closePane(paneId: String) {
@@ -180,9 +190,12 @@ class FakeHerdrClient(
         return when (paneId) {
             in unknownProcessPanes -> null
             in busyPanes -> HerdrPaneProcesses(SHELL_PID, SHELL_PID + 1)
-            else -> HerdrPaneProcesses(SHELL_PID, SHELL_PID, shellDirectory(paneId))
+            else -> HerdrPaneProcesses(SHELL_PID, SHELL_PID, shellDirectory(paneId), foregroundPidsOf(paneId))
         }
     }
+
+    private fun foregroundPidsOf(paneId: String): Set<Long> =
+        foregroundPids[paneId].orEmpty() + ran.mapIndexedNotNull { index, (pane, _) -> (STARTED_SESSION_PID + index).takeIf { pane == paneId } }
 
     private fun shellDirectory(paneId: String): HerdrShellDirectory =
         shellDirectories[paneId]
