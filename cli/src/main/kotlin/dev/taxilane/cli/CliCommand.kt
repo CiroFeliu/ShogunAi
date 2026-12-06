@@ -49,6 +49,8 @@ sealed interface CliCommand {
         val deleteBranch: Boolean = false,
         val forceDeleteBranch: Boolean = false,
         val json: Boolean = false,
+        val keepComposeProject: Boolean = false,
+        val composeVolumes: Boolean = false,
     ) : CliCommand, JsonOutput {
         override fun withJson() = copy(json = true)
     }

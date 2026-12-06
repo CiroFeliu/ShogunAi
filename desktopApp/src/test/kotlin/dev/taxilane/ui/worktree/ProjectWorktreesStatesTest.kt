@@ -1,5 +1,8 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.worktreeComposeProjectName
+import dev.taxilane.domain.model.ComposeProject
+import dev.taxilane.domain.FakeComposeProjectSource
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.ComposeUseCases
 import dev.taxilane.EmulatorUseCases
@@ -964,6 +967,41 @@ class ProjectWorktreesStatesTest {
         val choosing = holder(useCases().copy(tools = toolsWith(DetectedTools(terminals = listOf(TerminalId.TERMINAL)))))
         advanceUntilIdle()
         assertEquals(EnglishStrings.terminalToolLabel.lowercase(), choosing.actionTools(EnglishStrings).terminal)
+    }
+
+    private fun composeRemoval(source: FakeComposeProjectSource, declared: Boolean = true) = useCases().copy(
+        remove = RemoveWorktreeUseCase(config, executor, composeProjects = source),
+        compose = ComposeUseCases(provider = { if (declared) DockerComposeProvider() else null }),
+    )
+
+    @Test
+    fun `removing a worktree of a Compose repository takes its project down`() = runTest(dispatcher) {
+        val name = worktreeComposeProjectName(base, path)
+        val source = FakeComposeProjectSource(listOf(ComposeProject(name, "running(2)", emptyList())))
+        val holder = holder(composeRemoval(source))
+        advanceUntilIdle()
+
+        holder.remove(holder.task, branchToDelete = null)
+        advanceUntilIdle()
+
+        assertEquals(listOf(name to false), source.downs)
+        assertNull(holder.cleanupIssues)
+    }
+
+    @Test
+    fun `an unavailable Docker is a notice after removing, and repositories without Compose don't run it`() = runTest(dispatcher) {
+        val unavailable = holder(composeRemoval(FakeComposeProjectSource(unavailable = "daemon stopped")))
+        val undeclaredSource = FakeComposeProjectSource()
+        val undeclared = holder(composeRemoval(undeclaredSource, declared = false))
+        advanceUntilIdle()
+
+        unavailable.remove(unavailable.task, branchToDelete = null)
+        undeclared.remove(undeclared.task, branchToDelete = null)
+        advanceUntilIdle()
+
+        assertEquals("daemon stopped", unavailable.cleanupIssues?.composeUnavailable)
+        assertTrue(unavailable.worktrees.none { it.path == path })
+        assertTrue(undeclaredSource.listings.isEmpty())
     }
 
     @Test

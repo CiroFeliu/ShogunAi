@@ -2,9 +2,9 @@ package dev.taxilane.domain.model
 
 object HeavyBuildCommand {
 
-    private val separators = Regex("[;&|()\\n`]")
     private val assignment = Regex("^[A-Za-z_][A-Za-z0-9_]*=.*")
     private val launchers = setOf("env", "time", "nice", "nohup", "command", "exec")
+    private val keywords = setOf("{", "!", "if", "elif", "then", "else", "do", "while", "until")
     private val windowsSuffixes = listOf(".exe", ".cmd", ".bat")
     private val gradleExecutables = setOf("gradle", "gradlew")
     private val mavenExecutables = setOf("mvn", "mvnw")
@@ -15,10 +15,10 @@ object HeavyBuildCommand {
     private val swiftBuildCommands = setOf("build", "test")
 
     fun unwrappedBuilds(command: String): List<String> =
-        command.split(separators).map { it.trim() }.filter { isUnwrappedBuild(words(it)) }
+        ShellCommandSplitter.split(command).filter { isUnwrappedBuild(it.words) }.map { it.text }
 
     private fun isUnwrappedBuild(words: List<String>): Boolean {
-        val start = words.indexOfFirst { !assignment.matches(it) && executableName(it) !in launchers }
+        val start = words.indexOfFirst { !assignment.matches(it) && executableName(it) !in launchers && it !in keywords }
         if (start < 0) return false
         val arguments = words.drop(start + 1)
         return when (executableName(words[start])) {
@@ -41,7 +41,4 @@ object HeavyBuildCommand {
         val suffix = windowsSuffixes.firstOrNull { name.endsWith(it) }
         return if (suffix == null) name else name.removeSuffix(suffix)
     }
-
-    private fun words(segment: String): List<String> =
-        segment.split(Regex("\\s+")).map { it.replace("\"", "").replace("'", "") }.filter { it.isNotEmpty() }
 }
