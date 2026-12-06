@@ -78,6 +78,12 @@ Rules:
 mkdocs serve                         # serve the docs locally
 ```
 
+## Issues
+
+- Issues labelled `hand-written` are reserved for the maintainer to implement by hand.
+- Agents never plan, implement or pick them from the backlog, even when asked for "the next issue".
+- An agent may only review such a change once the maintainer has written it, and only when asked.
+
 ## Git
 
 - Don't add the `Co-Authored-By: Claude` trailer (or for any AI) in this project's commits.
