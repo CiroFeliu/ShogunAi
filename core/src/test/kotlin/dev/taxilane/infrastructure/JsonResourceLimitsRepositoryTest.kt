@@ -67,6 +67,21 @@ class JsonResourceLimitsRepositoryTest {
     }
 
     @Test
+    fun `custom limits saved before builds at once allow one build`() {
+        storagePath.writeText("""{"resources":{"profile":"CUSTOM","custom":{"emulators":3,"simulators":null,"gradleDaemons":6}}}""")
+
+        assertEquals(ResourceLimits(emulators = 3, simulators = null, gradleDaemons = 6, buildSlots = 1), repository.load().custom)
+    }
+
+    @Test
+    fun `custom builds without a limit survive a save`() {
+        val settings = ResourceSettings(CapacityProfile.CUSTOM, ResourceLimits(emulators = 2, buildSlots = null))
+        repository.save(settings)
+
+        assertEquals(null, JsonResourceLimitsRepository(JsonSettingsFile(storagePath)).load().custom.buildSlots)
+    }
+
+    @Test
     fun `the automatic quota is the default`() {
         assertEquals(DerivedDataQuotaMode.AUTOMATIC, repository.load().quotaMode)
         storagePath.writeText("""{"resources":{"profile":"LIGHT"}}""")

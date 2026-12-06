@@ -1,6 +1,10 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.FakeComposeProjectSource
 import dev.taxilane.domain.FakeCustomPoolLeaseStore
+import dev.taxilane.domain.model.ComposeProject
+import dev.taxilane.domain.model.ComposeResource
+import dev.taxilane.domain.model.ComposeResourceKind
 import dev.taxilane.domain.io.CustomPoolLeaseStore
 import java.io.IOException
 import dev.taxilane.domain.FakePhysicalDeviceInventoryStore
@@ -382,5 +386,69 @@ class RemoveWorktreeUseCaseTest {
 
         assertIs<BranchDeletion.KeptFailed>(optionLike.branch)
         assertEquals(BranchDeletion.KeptNotMerged, kept.branch)
+    }
+
+    private val projectName = worktreeComposeProjectName(config.baseRepositoryPath, worktreePath)
+
+    private fun composeSource() = FakeComposeProjectSource(
+        projects = listOf(ComposeProject(projectName, "running(2)", emptyList()), ComposeProject("other-project", "running(1)", emptyList())),
+        resources = listOf(
+            ComposeResource(ComposeResourceKind.IMAGE, "sha256:1", "$projectName-api", projectName),
+            ComposeResource(ComposeResourceKind.VOLUME, "db", "${projectName}_db", projectName),
+        ),
+    )
+
+    @Test
+    fun `takes the worktree's Compose project down after removing it and keeps its volumes`() = runTest {
+        val source = composeSource()
+        val removal = RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) }, composeProjects = source)(
+            worktreePath,
+            downComposeProject = true,
+        ).getOrThrow()
+
+        assertEquals(listOf(projectName to false), source.downs)
+        assertEquals(listOf(projectName), removal.compose?.down?.takenDown)
+        assertEquals(listOf("$projectName-api"), removal.compose?.resources?.removed?.map { it.name })
+        assertEquals(listOf("${projectName}_db"), removal.compose?.resources?.kept?.map { it.name })
+    }
+
+    @Test
+    fun `removes the Compose volumes when asked`() = runTest {
+        val source = composeSource()
+        val removal = RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) }, composeProjects = source)(
+            worktreePath,
+            downComposeProject = true,
+            removeComposeVolumes = true,
+        ).getOrThrow()
+
+        assertEquals(listOf("$projectName-api", "${projectName}_db"), removal.compose?.resources?.removed?.map { it.name })
+    }
+
+    @Test
+    fun `leaves Compose alone unless asked or when the removal fails`() = runTest {
+        val source = composeSource()
+        val notAsked = RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) }, composeProjects = source)(worktreePath).getOrThrow()
+        val refused = RemoveWorktreeUseCase(config, FakeShellCommandExecutor { failure(it, stderr = "contains modified or untracked files") }, composeProjects = source)(
+            worktreePath,
+            downComposeProject = true,
+        )
+        val withoutSource = RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) })(worktreePath, downComposeProject = true).getOrThrow()
+
+        assertNull(notAsked.compose)
+        assertTrue(refused.isFailure)
+        assertNull(withoutSource.compose)
+        assertTrue(source.downs.isEmpty())
+        assertTrue(source.listings.isEmpty())
+    }
+
+    @Test
+    fun `an unavailable Docker keeps the removal successful`() = runTest {
+        val removal = RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) }, composeProjects = FakeComposeProjectSource(unavailable = "daemon stopped"))(
+            worktreePath,
+            downComposeProject = true,
+        ).getOrThrow()
+
+        assertEquals("daemon stopped", removal.compose?.unavailable)
+        assertNull(removal.compose?.down)
     }
 }

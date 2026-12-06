@@ -1,6 +1,7 @@
 package dev.taxilane.ui.machine
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DesktopMac
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Dns
@@ -37,6 +38,7 @@ fun MachineResource.title(strings: Strings): String = when (this) {
     MachineResource.COMPOSE_PROJECTS -> strings.composeProjectsTitle
     MachineResource.DESKTOP_TURN -> strings.desktopTurnTitle
     MachineResource.PHYSICAL_DEVICES -> strings.physicalDevicesTitle
+    MachineResource.BUILD_SLOTS -> strings.buildSlotsTitle
 }
 
 val MachineResource.icon: ImageVector
@@ -49,6 +51,7 @@ val MachineResource.icon: ImageVector
         MachineResource.COMPOSE_PROJECTS -> Icons.Default.Dns
         MachineResource.DESKTOP_TURN -> Icons.Default.DesktopMac
         MachineResource.PHYSICAL_DEVICES -> Icons.Default.Devices
+        MachineResource.BUILD_SLOTS -> Icons.Default.Build
     }
 
 fun MachineSummary.text(resource: MachineResource, strings: Strings): String {
@@ -61,6 +64,7 @@ fun MachineSummary.text(resource: MachineResource, strings: Strings): String {
         MachineResource.COMPOSE_PROJECTS -> strings.composeProjectsSummary(count)
         MachineResource.DESKTOP_TURN -> if (holder == null && count == 0) strings.desktopTurnFree else strings.desktopTurnSummary(holder, count)
         MachineResource.PHYSICAL_DEVICES -> strings.physicalDevicesSummary(count, held)
+        MachineResource.BUILD_SLOTS -> strings.buildSlotsSummary(poolInUse ?: 0, poolLimit, count)
         MachineResource.XCODE_DERIVED_DATA -> when {
             calculating -> "$count · ${strings.calculating}"
             quotaBytes != null -> strings.derivedDataQuotaUsage(formatSize(bytes ?: 0), formatSize(quotaBytes), quotaAutomatic)

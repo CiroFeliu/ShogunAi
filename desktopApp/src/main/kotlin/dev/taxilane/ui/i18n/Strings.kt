@@ -466,6 +466,16 @@ interface Strings : XcodeStrings, LegacyMigrationStrings {
     fun desktopTurnDetailWaiting(position: Int, since: String, holder: String?): String
     val physicalDevicesTitle: String
     val machineStatusDevices: String
+    val buildSlotsLabel: String
+    val buildSlotsTitle: String
+    val machineStatusBuilds: String
+    fun buildSlotsSummary(running: Int, limit: Int?, waiting: Int): String
+    val buildSlotsExplanation: String
+    fun buildSlotsLimit(limit: Int?): String
+    val buildSlotsIdle: String
+    fun buildRunningSince(since: String): String
+    val buildSlotsWaitingTitle: String
+    fun buildWaitingSince(since: String): String
     fun physicalDevicesSummary(connected: Int, held: Int): String
     val physicalDevicesExplanation: String
     fun deviceConnection(network: Boolean): String

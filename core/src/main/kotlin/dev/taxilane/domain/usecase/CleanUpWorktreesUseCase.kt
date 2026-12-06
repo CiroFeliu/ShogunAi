@@ -14,7 +14,6 @@ import dev.taxilane.domain.model.RunningAgent
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.WorktreeStatus
-import dev.taxilane.domain.model.normalizePath
 import dev.taxilane.domain.model.runSuspendCatching
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -66,9 +65,9 @@ class CleanUpWorktreesUseCase(
     private val config: ProjectConfig,
     private val executor: ShellCommandExecutor,
     private val closeHerdrWorkspaces: CloseHerdrWorkspacesUseCase? = null,
-    private val composeProjects: ComposeProjectSource? = null,
+    composeProjects: ComposeProjectSource? = null,
     fileManager: FileManager? = null,
-    private val composeRegistry: ComposeProjectRegistry? = null,
+    composeRegistry: ComposeProjectRegistry? = null,
     stopHeadlessApp: StopHeadlessAppUseCase? = null,
     releaseDesktopTurn: ReleaseDesktopTurnUseCase? = null,
     private val closeOrcaTerminals: CloseOrcaTerminalsUseCase? = null,
@@ -80,6 +79,7 @@ class CleanUpWorktreesUseCase(
         config, executor, fileManager, closeHerdrWorkspaces, stopHeadlessApp, releaseDesktopTurn, closeOrcaTerminals, releasePhysicalDevices, releaseCustomPools,
         removeAvds,
     )
+    private val composeTeardown = WorktreeComposeTeardown(config, composeProjects, composeRegistry)
 
     suspend operator fun invoke(
         candidates: List<Worktree>,
@@ -148,7 +148,7 @@ class CleanUpWorktreesUseCase(
             }
         }
 
-        val compose = if (downComposeProjects) takeDownComposeProjects(removedWorktrees, removeComposeVolumes) else null
+        val compose = if (downComposeProjects) composeTeardown(removedWorktrees.map { it.path }, removeComposeVolumes) else null
 
         CleanupReport(
             removed = removedWorktrees.map { it.path },
@@ -160,33 +160,10 @@ class CleanUpWorktreesUseCase(
             poolReleaseFailures = poolReleaseFailures,
             deletedAvds = deletedAvds,
             avdFailures = avdFailures,
-            composeDown = compose?.getOrNull()?.first,
-            composeUnavailable = compose?.exceptionOrNull()?.let { (it as? WorktreeError.DockerUnavailable)?.reason ?: it.message.orEmpty() },
-            composeResources = compose?.getOrNull()?.second,
+            composeDown = compose?.down,
+            composeUnavailable = compose?.unavailable,
+            composeResources = compose?.resources,
         )
-    }
-
-    private suspend fun takeDownComposeProjects(
-        removed: List<Worktree>,
-        removeVolumes: Boolean,
-    ): Result<Pair<ComposeDownReport, ComposeLeftoversReport>>? {
-        val source = composeProjects ?: return null
-        if (removed.isEmpty()) return null
-        return runSuspendCatching {
-            val names = composeProjectNamesOf(removed)
-            val existing = source.list().map { it.name }.filter { it in names }
-            val down = TakeDownComposeProjectsUseCase(source)(existing)
-            val resources = source.listResources().filter { it.project in names }
-            down to RemoveComposeLeftoversUseCase(source, composeRegistry)(resources, removeVolumes, config.baseRepositoryPath)
-        }
-    }
-
-    private fun composeProjectNamesOf(removed: List<Worktree>): Set<String> {
-        val paths = removed.map { normalizePath(it.path) }.toSet()
-        val recorded = composeRegistry?.let { runSuspendCatching { it.entries(config.baseRepositoryPath) }.getOrDefault(emptyList()) }.orEmpty()
-            .filter { normalizePath(it.worktreePath) in paths }
-            .map { it.project }
-        return removed.map { worktreeComposeProjectName(config.baseRepositoryPath, it.path) }.toSet() + recorded
     }
 
     private suspend fun git(vararg args: String) =

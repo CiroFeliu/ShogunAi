@@ -300,6 +300,8 @@ class ParseArgumentsTest {
         assertEquals(CliCommand.Remove("TASK-123", force = true, deleteBranch = true), command("remove", "--force", "TASK-123", "--delete-branch"))
         assertEquals(CliCommand.Remove("TASK-123", forceDeleteBranch = true), command("remove", "TASK-123", "--force-delete-branch"))
         assertEquals(CliCommand.Remove("TASK-123", force = true), command("remove", "-f", "TASK-123"))
+        assertEquals(CliCommand.Remove("TASK-123", keepComposeProject = true), command("remove", "TASK-123", "--keep-compose-project"))
+        assertEquals(CliCommand.Remove("TASK-123", composeVolumes = true), command("remove", "--compose-volumes", "TASK-123"))
     }
 
     @Test
@@ -307,6 +309,7 @@ class ParseArgumentsTest {
         assertTrue(usageError("remove").contains("needs a task id, path or branch"))
         assertTrue(usageError("remove", "a", "b").contains("single target"))
         assertTrue(usageError("remove", "a", "--bogus").contains("unknown option '--bogus'"))
+        assertTrue(usageError("remove", "a", "--keep-compose-project", "--compose-volumes").contains("can't be combined"))
     }
 
     @Test

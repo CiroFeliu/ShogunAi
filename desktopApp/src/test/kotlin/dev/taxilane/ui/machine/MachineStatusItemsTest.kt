@@ -185,6 +185,41 @@ class MachineStatusItemsTest {
     }
 
     @Test
+    fun `builds come right after the desktop turn`() {
+        val shown = items(listOf(MachineResource.GRADLE_DAEMONS, MachineResource.BUILD_SLOTS, MachineResource.DESKTOP_TURN))
+
+        assertEquals(listOf(MachineResource.DESKTOP_TURN, MachineResource.BUILD_SLOTS, MachineResource.GRADLE_DAEMONS), shown.map { it.resource })
+    }
+
+    @Test
+    fun `builds show the running builds against the slots and the waiters`() {
+        val item = items(
+            listOf(MachineResource.BUILD_SLOTS),
+            mapOf(MachineResource.BUILD_SLOTS to MachineSummary(1, poolInUse = 2, poolLimit = 2)),
+        ).single()
+
+        assertEquals("2 of 2", item.figure)
+        assertEquals("Builds: 2 of 2 running · 1 waiting", item.tooltip)
+        assertEquals("Builds", item.name)
+        assertEquals(null, item.attention)
+    }
+
+    @Test
+    fun `more builds than a lowered limit are flagged`() {
+        val item = items(listOf(MachineResource.BUILD_SLOTS), mapOf(MachineResource.BUILD_SLOTS to MachineSummary(0, poolInUse = 2, poolLimit = 1))).single()
+
+        assertEquals(Status.WARNING, item.attention)
+    }
+
+    @Test
+    fun `builds without a limit show only the running builds`() {
+        val item = items(listOf(MachineResource.BUILD_SLOTS), mapOf(MachineResource.BUILD_SLOTS to MachineSummary(0, poolInUse = 3, poolLimit = null))).single()
+
+        assertEquals("3", item.figure)
+        assertEquals("Builds: 3 running", item.tooltip)
+    }
+
+    @Test
     fun `the status bar strings are translated`() {
         assertNotEquals(EnglishStrings.machineStatusEmulators, SpanishStrings.machineStatusEmulators)
         assertNotEquals(EnglishStrings.machineStatusSimulators, SpanishStrings.machineStatusSimulators)
@@ -198,11 +233,11 @@ class MachineStatusItemsTest {
         val shown = items(MachineResource.entries, MachineResource.entries.associateWith { MachineSummary(2) })
 
         assertEquals(
-            listOf("Desktop", "Devices", "Gradle", "Emulators", "Simulators", "DerivedData", "Maven", "Compose"),
+            listOf("Desktop", "Builds", "Devices", "Gradle", "Emulators", "Simulators", "DerivedData", "Maven", "Compose"),
             shown.map { it.name },
         )
         assertEquals(
-            listOf(EnglishStrings.desktopTurnSummary(null, 2), "2", "2", "2", "2", null, "2", "2"),
+            listOf(EnglishStrings.desktopTurnSummary(null, 2), "0", "2", "2", "2", "2", null, "2", "2"),
             shown.map { it.figure },
         )
     }

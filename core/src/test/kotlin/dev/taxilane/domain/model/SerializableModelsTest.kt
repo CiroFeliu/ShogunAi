@@ -18,13 +18,14 @@ class SerializableModelsTest {
     }
 
     @Test
-    fun `resource limits read missing fields as unlimited and keep every set limit`() {
-        assertEquals(ResourceLimits.UNLIMITED, Json.decodeFromString<ResourceLimits>("{}"))
+    fun `resource limits read missing pool limits as unlimited, missing builds as one, and keep every set limit`() {
+        assertEquals(ResourceLimits(buildSlots = 1), Json.decodeFromString<ResourceLimits>("{}"))
+        assertEquals(ResourceLimits.UNLIMITED, Json.decodeFromString<ResourceLimits>("""{"buildSlots":null}"""))
         assertEquals(
             ResourceLimits(emulators = 1, simulators = 2, gradleDaemons = 3),
             Json.decodeFromString<ResourceLimits>("""{"emulators":1,"simulators":2,"gradleDaemons":3}"""),
         )
-        assertRoundTrips(ResourceLimits.UNLIMITED, ResourceLimits(emulators = 1), ResourceLimits(simulators = 2, gradleDaemons = 3))
+        assertRoundTrips(ResourceLimits.UNLIMITED, ResourceLimits(emulators = 1), ResourceLimits(simulators = 2, gradleDaemons = 3, buildSlots = 4))
     }
 
     @Test

@@ -112,6 +112,8 @@ Dos worktrees que ejecutan `docker compose up` comparten nombres de contenedores
 
 ### Lo que dejan los worktrees eliminados
 
+Eliminar un worktree baja su proyecto Compose: `taxilane remove`, el hook `WorktreeRemove` de Claude Code y "Eliminar" en la app de escritorio ejecutan `docker compose -p <nombre> down` una vez borrada la carpeta y eliminan las redes y las imágenes construidas que deja, conservando sus volúmenes. `taxilane remove --keep-compose-project` deja el proyecto en marcha, y `--compose-volumes` elimina también sus volúmenes.
+
 Bajar un proyecto conserva sus volúmenes, y Compose nunca elimina las imágenes que construyó, así que los worktrees eliminados dejan volúmenes, redes e imágenes. Taxilane apunta en `~/.taxilane/compose-projects.json` el nombre de proyecto que da a cada worktree (cuando se resuelve su entorno y en cada `up` o `build`); un volumen, una red o una imagen cuya etiqueta `com.docker.compose.project` es un nombre apuntado cuyo worktree ya no existe es un resto de ese worktree. Solo cuenta un nombre que ahora no usa ningún otro worktree y que ningún otro repositorio ha apuntado, así que los proyectos de otros repositorios, aunque tengan un prefijo parecido, nunca se tocan. Las imágenes descargadas de un registro (como `postgres`) no llevan etiqueta de Compose y nunca se eliminan.
 
 La vista "Proyectos de Compose", que se abre desde su elemento en la barra de estado, lista los proyectos que `docker compose ls` informa para los worktrees del repositorio (estado y worktree), los proyectos de worktrees eliminados (los apuntados, y aquellos cuyos archivos de Compose estaban en el repositorio o en su carpeta de worktrees) y, tras ellos, los restos de los worktrees eliminados. "Bajar los proyectos de los worktrees eliminados" ejecuta `docker compose -p <nombre> down`, que elimina contenedores y redes y conserva los volúmenes. "Eliminar redes e imágenes" elimina los restos salvo los volúmenes; "Eliminar también los volúmenes" pregunta antes, porque sus datos se pierden. Nunca se fuerza nada: una imagen o una red que aún usa un contenedor se conserva y se informa.
@@ -125,6 +127,7 @@ taxilane compose up                  # arranca en segundo plano los servicios de
 taxilane compose up --build -- api   # construye antes, y solo el servicio api
 taxilane compose build               # construye los servicios de este worktree
 taxilane compose                     # los proyectos de Compose de los worktrees y lo que dejaron los eliminados
+taxilane remove TASK-123             # elimina el worktree y baja su proyecto (conserva volúmenes)
 taxilane compose down                # baja los proyectos de worktrees eliminados (conserva volúmenes)
 taxilane compose down TASK-123       # baja el proyecto de un worktree
 taxilane compose prune               # lista las redes e imágenes que dejaron los worktrees eliminados
@@ -280,7 +283,7 @@ Los comandos y las variables aceptan `${slot}` (el número de plaza de quien la 
 
 ## Capacidad
 
-Los emuladores, los simuladores de iOS y los daemons de Gradle están limitados por máquina y los comparten todos los repositorios y worktrees. Los límites salen del perfil de capacidad de Preferencias > Recursos y nunca se leen del repositorio: **Automático** (por defecto, según la memoria y los núcleos de la máquina), **Ligero** (1 emulador, 1 simulador, 2 daemons de Gradle), **Equilibrado** (2, 2 y 4), **Uno por worktree** (sin límite más allá de los 16 puertos de emulador) o **Personalizado** (un número o sin límite por tipo). Los aplican tanto la app como `taxilane`.
+Los emuladores, los simuladores de iOS y los daemons de Gradle están limitados por máquina y los comparten todos los repositorios y worktrees. Los límites salen del perfil de capacidad de Preferencias > Recursos y nunca se leen del repositorio: **Automático** (por defecto, según la memoria y los núcleos de la máquina), **Ligero** (1 emulador, 1 simulador, 2 daemons de Gradle, 1 build a la vez), **Equilibrado** (2, 2, 4 y 2), **Uno por worktree** (sin límite más allá de los 16 puertos de emulador) o **Personalizado** (un número o sin límite por tipo y para los builds a la vez). Los aplican tanto la app como `taxilane`.
 
 - Cada worktree que tiene un dispositivo tiene una **concesión** sobre él. Arrancar el dispositivo y cada momento en que su agente trabaja renuevan la concesión, que caduca tras la duración de la concesión sin actividad (20 minutos por defecto, se ajusta en Preferencias > Recursos y nunca en el repositorio). Solo se pueden liberar los dispositivos cuya concesión ha caducado.
 - Cuando arrancas un dispositivo y su pool está lleno, Taxilane libera uno con la concesión caducada, en este orden (el usado menos recientemente primero dentro de cada paso): un dispositivo detenido cuyo worktree no tiene sesión de agente, uno detenido cuyo agente ha terminado o está inactivo, uno en marcha (se detiene antes) y, el último, uno cuyo agente está bloqueado. Un dispositivo cuyo agente está trabajando, o cuya concesión sigue vigente, nunca se libera; si no se puede liberar ninguno, el arranque falla y nombra los worktrees que los tienen, con cuándo caduca cada concesión.

@@ -1,0 +1,129 @@
+package dev.taxilane.ui.machine
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.taxilane.MachineUseCases
+import dev.taxilane.domain.model.BuildSlot
+import dev.taxilane.domain.model.BuildTurnState
+import dev.taxilane.domain.model.ProcessIdentity
+import dev.taxilane.domain.model.Project
+import dev.taxilane.domain.model.ProjectConfig
+import dev.taxilane.domain.model.ResourceSettings
+import dev.taxilane.domain.model.WaitTicket
+import dev.taxilane.domain.model.Worktree
+import dev.taxilane.domain.model.toLocalClockTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class BuildSlotsViewUiTest {
+
+    private val project = Project(
+        id = "api",
+        name = "api",
+        config = ProjectConfig(baseRepositoryPath = "/home/dev/projects/api", worktreesRoot = "/home/dev/projects", secretFiles = emptyList()),
+    )
+    private val firstPath = "/home/dev/projects/api-TASK-1"
+    private val secondPath = "/home/dev/projects/api-TASK-2"
+    private val waiterPath = "/home/dev/projects/api-TASK-3"
+    private val startedAt = Instant.parse("2026-01-05T14:00:00Z")
+    private val waitingSince = Instant.parse("2026-01-05T14:03:00Z")
+
+    private fun build(id: String, path: String, command: String) =
+        BuildSlot(id, "/home/dev/projects/api/.git/worktrees/${path.substringAfterLast('/')}", path, command, startedAt.toEpochMilli(), ProcessIdentity(1, 1))
+
+    private var turn = BuildTurnState(
+        limit = 2,
+        running = listOf(build("a", firstPath, "./gradlew test"), build("b", secondPath, "xcodebuild test")),
+        waiting = listOf(WaitTicket("t", "/home/dev/projects/api/.git/worktrees/api-TASK-3", waiterPath, ProcessIdentity(5, 1), waitingSince.toEpochMilli())),
+    )
+
+    private fun machine() = MachineResources(
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        useCases = useCases(),
+        projects = {
+            listOf(MachineProject(project, listOf(Worktree(firstPath, "feature/TASK-1"), Worktree(secondPath, "feature/TASK-2"), Worktree(waiterPath, "feature/TASK-3")), emptySet()))
+        },
+        pathExists = { true },
+    )
+
+    @Test
+    fun `the view lists the running builds and the waiters and opens a build's worktree`() = runComposeUiTest {
+        val machine = machine()
+        runBlocking { machine.buildTurn.refresh() }
+        val opened = mutableListOf<Pair<String, String>>()
+        setContent { MaterialTheme { BuildSlotsView(machine) { projectId, path -> opened += projectId to path } } }
+
+        onNodeWithText("The capacity profile in Preferences gives 2 build slots.").assertIsDisplayed()
+        onNodeWithText("./gradlew test").assertIsDisplayed()
+        onNodeWithText("xcodebuild test").assertIsDisplayed()
+        onAllNodesWithText("Running since ${startedAt.toLocalClockTime()}")[0].assertIsDisplayed()
+        onNodeWithText("1.").assertIsDisplayed()
+        onNodeWithText("api · api-TASK-3").assertIsDisplayed()
+        onNodeWithText("Waiting since ${waitingSince.toLocalClockTime()}").assertIsDisplayed()
+        onNodeWithText("api · api-TASK-1").performClick()
+
+        assertEquals(listOf("api" to firstPath), opened)
+    }
+
+    @Test
+    fun `the view follows builds ending from the command line`() = runComposeUiTest {
+        val machine = machine()
+        runBlocking { machine.buildTurn.refresh() }
+        setContent { MaterialTheme { BuildSlotsView(machine) { _, _ -> } } }
+        onNodeWithText("./gradlew test").assertIsDisplayed()
+
+        turn = BuildTurnState(limit = null, running = emptyList(), waiting = emptyList())
+        runBlocking { machine.buildTurn.refresh() }
+
+        waitUntil { onAllNodesWithText("No build is running.").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("The capacity profile in Preferences sets no build limit.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `one slot is named in the singular`() = runComposeUiTest {
+        turn = BuildTurnState(limit = 1, running = emptyList(), waiting = emptyList())
+        val machine = machine()
+        runBlocking { machine.buildTurn.refresh() }
+        setContent { MaterialTheme { BuildSlotsView(machine) { _, _ -> } } }
+
+        onNodeWithText("The capacity profile in Preferences gives 1 build slot.").assertIsDisplayed()
+    }
+
+    private fun useCases(): MachineUseCases {
+        val unused = IllegalStateException("not used")
+        return MachineUseCases(
+            listDaemons = { Result.failure(unused) },
+            stopDaemons = { Result.failure(unused) },
+            listDerivedData = { Result.failure(unused) },
+            measureDerivedData = { _, _ -> emptyFlow() },
+            measureCompilationCache = { Result.failure(unused) },
+            deleteOrphanedDerivedData = { Result.failure(unused) },
+            readEmulatorStates = { _, _ -> Result.failure(unused) },
+            readRunningEmulators = { Result.failure(unused) },
+            startEmulator = { _, _ -> Result.failure(unused) },
+            readPool = { _, _, _, _ -> Result.failure(unused) },
+            trimGradleDaemons = { Result.failure(unused) },
+            resourceSettings = { ResourceSettings() },
+            stopEmulator = { _, _ -> Result.failure(unused) },
+            stopEmulatorSerials = { _, _ -> Result.failure(unused) },
+            readSimulatorStates = { _, _ -> Result.failure(unused) },
+            startSimulator = { _, _ -> Result.failure(unused) },
+            stopSimulator = { _, _ -> Result.failure(unused) },
+            readSimulatorOrphans = { Result.failure(unused) },
+            deleteSimulators = { Result.failure(unused) },
+            readBuildTurn = { Result.success(turn) },
+        )
+    }
+}

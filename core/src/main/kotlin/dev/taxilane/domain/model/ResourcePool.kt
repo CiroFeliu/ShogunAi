@@ -17,6 +17,7 @@ data class ResourceLimits(
     val emulators: Int? = null,
     val simulators: Int? = null,
     val gradleDaemons: Int? = null,
+    val buildSlots: Int? = DEFAULT_BUILD_SLOTS,
 ) {
     fun forKind(kind: ResourceKind): Int? = when (kind) {
         ResourceKind.EMULATOR -> emulators
@@ -25,9 +26,9 @@ data class ResourceLimits(
     }
 
     companion object {
-        val UNLIMITED = ResourceLimits()
-        val LIGHT = ResourceLimits(emulators = 1, simulators = 1, gradleDaemons = 2)
-        val BALANCED = ResourceLimits(emulators = 2, simulators = 2, gradleDaemons = 4)
+        val UNLIMITED = ResourceLimits(buildSlots = null)
+        val LIGHT = ResourceLimits(emulators = 1, simulators = 1, gradleDaemons = 2, buildSlots = 1)
+        val BALANCED = ResourceLimits(emulators = 2, simulators = 2, gradleDaemons = 4, buildSlots = 2)
     }
 }
 
@@ -55,6 +56,8 @@ data class ResourceSettings(
 }
 
 const val DEFAULT_LEASE_MINUTES = 20
+
+const val DEFAULT_BUILD_SLOTS = 1
 
 const val DEFAULT_DESKTOP_TURN_MINUTES = 10
 

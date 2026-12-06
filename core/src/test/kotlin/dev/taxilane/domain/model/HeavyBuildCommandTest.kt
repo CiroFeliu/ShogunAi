@@ -75,4 +75,43 @@ class HeavyBuildCommandTest {
         assertEquals(emptyList(), flagged(""))
         assertEquals(emptyList(), flagged("time"))
     }
+
+    @Test
+    fun `separators inside quotes don't start a command`() {
+        assertEquals(emptyList(), flagged("grep -nE \"mvnw|gradle\" README.md"))
+        assertEquals(emptyList(), flagged("grep -nE 'mvn|gradle' README.md"))
+        assertEquals(emptyList(), flagged("gh pr create --title Fix --body 'Run `./mvnw test` to check.'"))
+        assertEquals(emptyList(), flagged("git commit -m \"Fix\n\nmvn verify passes\""))
+        assertEquals(emptyList(), flagged("echo \"say \\\"; ./gradlew test\\\"\""))
+        assertEquals(emptyList(), flagged("echo a\\;./gradlew test"))
+        assertEquals(emptyList(), flagged("echo \"(./gradlew test)\""))
+    }
+
+    @Test
+    fun `heredoc bodies aren't read as commands`() {
+        assertEquals(emptyList(), flagged("git commit -F - <<'EOF'\nFix\n\n./gradlew test passes\nEOF"))
+        assertEquals(emptyList(), flagged("gh pr create --body \"\$(cat <<'EOF'\nRun ./mvnw verify\nEOF\n)\""))
+        assertEquals(emptyList(), flagged("cat <<EOF > notes.md\n./mvnw verify\nEOF"))
+        assertEquals(emptyList(), flagged("cat <<-\"END\"\n\t./gradlew build\n\tEND"))
+        assertEquals(emptyList(), flagged("cat <<EOF\n./gradlew build"))
+        assertEquals(listOf("./gradlew test"), flagged("cat <<EOF\nnotes\nEOF\n./gradlew test"))
+    }
+
+    @Test
+    fun `builds next to quoted text are still flagged`() {
+        assertEquals(listOf("./mvnw verify"), flagged("echo \"a;b\" && ./mvnw verify"))
+        assertEquals(listOf("./gradlew test"), flagged("echo 'x|y' | true; ./gradlew test"))
+        assertEquals(listOf("./gradlew build"), flagged("echo \$(./gradlew build)"))
+        assertEquals(listOf("./gradlew build"), flagged("echo `./gradlew build`"))
+        assertEquals(listOf("mvn verify"), flagged("cd app || exit 1\nmvn verify"))
+        assertEquals(listOf("./mvnw test"), flagged("gh pr create --body \"Result: `./mvnw test`\""))
+        assertEquals(listOf("./gradlew -q properties"), flagged("echo \"version \$(./gradlew -q properties)\""))
+        assertEquals(listOf("./gradlew test"), flagged("# don't run in parallel\n./gradlew test"))
+        assertEquals(listOf("./gradlew test"), flagged("echo \$((1<<4))\n./gradlew test"))
+        assertEquals(listOf("do ./gradlew :\$m:test"), flagged("for m in a b; do ./gradlew :\$m:test; done"))
+        assertEquals(listOf("{ ./mvnw verify"), flagged("{ ./mvnw verify; }"))
+        assertEquals(listOf("then mvn verify"), flagged("if true; then mvn verify; fi"))
+        assertEquals(listOf("./gradlew test"), flagged("cat <<EOF\r\nnotes\r\nEOF\r\n./gradlew test"))
+        assertEquals(listOf("FOO=\"a b\" ./gradlew test"), flagged("FOO=\"a b\" ./gradlew test"))
+    }
 }

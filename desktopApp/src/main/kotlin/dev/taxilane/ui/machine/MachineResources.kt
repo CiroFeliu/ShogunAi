@@ -58,8 +58,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class MachineResource { GRADLE_DAEMONS, ANDROID_EMULATORS, IOS_SIMULATORS, XCODE_DERIVED_DATA, MAVEN_DAEMONS, COMPOSE_PROJECTS, DESKTOP_TURN, PHYSICAL_DEVICES }
-
 data class MachineProject(
     val project: Project,
     val worktrees: List<Worktree>?,
@@ -68,32 +66,6 @@ data class MachineProject(
     val gradleBuildCacheEnabled: Boolean = true,
     val compilationCache: Boolean = false,
 )
-
-data class MachineSummary(
-    val count: Int,
-    val bytes: Long? = null,
-    val poolInUse: Int? = null,
-    val poolLimit: Int? = null,
-    val poolHeldByBuilds: Boolean = false,
-    val calculating: Boolean = false,
-    val quotaBytes: Long? = null,
-    val quotaAutomatic: Boolean = false,
-    val holder: String? = null,
-    val held: Int = 0,
-)
-
-sealed interface PoolNoticeContent {
-    data class Released(val kind: ResourceKind, val released: String, val forWorktree: String) : PoolNoticeContent
-    data class Trimmed(val count: Int, val limit: Int?, val trims: Int, val lastAt: Instant) : PoolNoticeContent
-}
-
-data class PoolNotice(val id: Long, val resource: MachineResource, val content: PoolNoticeContent)
-
-sealed interface MachineLoad<out T> {
-    data object Loading : MachineLoad<Nothing>
-    data object Unavailable : MachineLoad<Nothing>
-    data class Loaded<T>(val value: T) : MachineLoad<T>
-}
 
 data class MachineDaemon(val process: DaemonProcess, val owner: ProjectOwner?)
 
@@ -124,6 +96,7 @@ class MachineResources(
     private val clock: () -> Instant = Instant::now,
     val simulatorStorage: MachineSimulatorStorage = MachineSimulatorStorage(scope, SimulatorStorageActions.NONE),
 ) {
+    val buildTurn = BuildTurnWatch { io { useCases.readBuildTurn() } }
     private var shownJob: Job? = null
     private val windowActivity = MutableStateFlow(WindowActivity.FOCUSED)
     var shown by mutableStateOf<MachineResource?>(null)
@@ -136,14 +109,15 @@ class MachineResources(
 
     val summaries: Map<MachineResource, MachineSummary>
         get() {
-            val turn = if (desktopTurn.isActive) overviewSummaries.filterKeys { it == MachineResource.DESKTOP_TURN } else emptyMap()
-            return providerSummaries + turn + devicesSummary()
+            val turns = overviewSummaries.filterKeys { it == shown || (it == MachineResource.DESKTOP_TURN && desktopTurn.isActive) || (it == MachineResource.BUILD_SLOTS && buildTurn.isActive) }
+            return providerSummaries + turns + devicesSummary()
         }
 
     val overviewSummaries: Map<MachineResource, MachineSummary>
         get() {
             val turn = desktopTurn.state
-            return providerSummaries + (MachineResource.DESKTOP_TURN to MachineSummary(turn.waiting.size, holder = turn.holder?.displayName)) + devicesSummary()
+            return providerSummaries + (MachineResource.DESKTOP_TURN to MachineSummary(turn.waiting.size, holder = turn.holder?.displayName)) +
+                listOfNotNull(buildTurn.summary?.let { MachineResource.BUILD_SLOTS to it }) + devicesSummary()
         }
 
     private fun devicesSummary(): Map<MachineResource, MachineSummary> =
@@ -264,12 +238,13 @@ class MachineResources(
             val resources = declared + setOfNotNull(
                 MachineResource.DESKTOP_TURN.takeIf { desktopTurn.isActive || shown == MachineResource.DESKTOP_TURN },
                 MachineResource.PHYSICAL_DEVICES.takeIf { physicalDevices.isActive || shown == MachineResource.PHYSICAL_DEVICES },
+                MachineResource.BUILD_SLOTS.takeIf { buildTurn.isActive || shown == MachineResource.BUILD_SLOTS },
             )
             return MachineResource.entries.filter { it in resources }
         }
 
     val overviewResources: List<MachineResource>
-        get() = MachineResource.entries.filter { it == MachineResource.DESKTOP_TURN || it in visibleResources }
+        get() = MachineResource.entries.filter { it in ALWAYS_IN_OVERVIEW || it in visibleResources }
 
     fun ownerOfPath(worktreePath: String): ProjectOwner = attributeToProjects(worktreePath, worktreeSets, pathExists)
 
@@ -477,6 +452,8 @@ class MachineResources(
             stopDerivedDataMeasuring()
         }
         desktopTurn.refresh()
+        buildTurn.refresh()
+        buildTurn.failure?.let { failures[MachineResource.BUILD_SLOTS] = it }
         physicalDevices.refresh()
         providerSummaries = current
         summaryFailures = failures
@@ -534,6 +511,7 @@ class MachineResources(
             MachineResource.COMPOSE_PROJECTS -> loadComposeProjects()
             MachineResource.DESKTOP_TURN -> desktopTurn.refresh()
             MachineResource.PHYSICAL_DEVICES -> physicalDevices.refresh()
+            MachineResource.BUILD_SLOTS -> buildTurn.refresh()
         }
     }
 
@@ -949,20 +927,10 @@ class MachineResources(
         private const val MAVEN_DAEMONS_KEY = "mavenDaemons"
         private const val DERIVED_DATA_KEY = "derivedData"
         private const val SIMULATOR_ORPHANS_KEY = "simulatorOrphans"
+        private val ALWAYS_IN_OVERVIEW = setOf(MachineResource.DESKTOP_TURN, MachineResource.BUILD_SLOTS)
 
         fun deviceKey(projectId: String, worktreePath: String): String = "$projectId:$worktreePath"
     }
-}
-
-fun poolKindOf(resource: MachineResource): ResourceKind? = when (resource) {
-    MachineResource.GRADLE_DAEMONS -> ResourceKind.GRADLE_DAEMON
-    MachineResource.ANDROID_EMULATORS -> ResourceKind.EMULATOR
-    MachineResource.IOS_SIMULATORS -> ResourceKind.IOS_SIMULATOR
-    MachineResource.XCODE_DERIVED_DATA -> null
-    MachineResource.MAVEN_DAEMONS -> null
-    MachineResource.COMPOSE_PROJECTS -> null
-    MachineResource.DESKTOP_TURN -> null
-    MachineResource.PHYSICAL_DEVICES -> null
 }
 
 private fun machineResourceOf(kind: ResourceKind): MachineResource = when (kind) {

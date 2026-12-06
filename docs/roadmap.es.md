@@ -231,7 +231,8 @@ Lo que queda:
 El turno de build acota cuántos builds pesados corren a la vez desde la línea de comandos y los hooks de Claude.
 Queda fuera:
 
-- Mostrar los builds en marcha y la cola de builds en la torre de control, con un campo de huecos de build para el perfil Personalizado en Preferencias (hasta entonces Personalizado usa el número del Automático), y pasar los errores del turno de build a los que la app describe.
+- Pasar los errores del turno de build a los que la app describe.
+- Mostrar el build en marcha de un worktree o su puesto en la cola de builds en su fila y en su detalle.
 - Dar peso a los builds según su tamaño, para que compilar un módulo no ocupe el mismo hueco que una ejecución completa de tests, y reconocer más invocaciones ligeras que `--version`, `--stop`, `help` y `tasks`.
 - Los builds que lanzan scripts o agentes sin los hooks de Claude Code, a los que hoy solo llega la guía.
 

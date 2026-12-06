@@ -47,6 +47,7 @@ import dev.taxilane.domain.model.WorktreeSimulator
 import dev.taxilane.domain.usecase.GradleTrim
 import dev.taxilane.domain.usecase.ResourceAcquisition
 import dev.taxilane.domain.usecase.GuideBlockStatus
+import dev.taxilane.domain.usecase.ComposeTeardown
 import dev.taxilane.domain.usecase.HookEntry
 import dev.taxilane.domain.usecase.HooksPreview
 import dev.taxilane.domain.usecase.HooksStatus
@@ -754,6 +755,7 @@ fun removeJson(
     gradleDaemonsStopped: List<Long>,
     failures: List<String>,
     avdsDeleted: List<String>,
+    compose: ComposeTeardown?,
 ): JsonObject = buildJsonObject {
     put("path", path)
     put("branch", branch)
@@ -766,6 +768,11 @@ fun removeJson(
             put("simulatorsStopped", strings(simulatorsStopped))
             put("gradleDaemonsStopped", numbers(gradleDaemonsStopped))
             put("avdsDeleted", strings(avdsDeleted))
+            val down = compose?.down
+            val resources = compose?.resources
+            put("composeProjectsDown", if (down == null) JsonNull else strings(down.takenDown))
+            put("composeResources", if (resources == null) JsonNull else composeLeftoversJson(resources))
+            put("composeUnavailable", compose?.unavailable)
         },
     )
     put("failures", strings(failures))
